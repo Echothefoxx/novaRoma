@@ -125,9 +125,9 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
     const tvaRows = deps
       .getTva()
       .lines.map(
-        (line) =>
+        (line, i) =>
           `<div class="route" style="padding:5px 0"><div class="name" style="font-weight:500">${line.name}</div>` +
-          `<span class="price">${departureText(line.next)}</span></div>`,
+          `<span class="price" data-tva-next="${i}">${departureText(line.next)}</span></div>`,
       )
       .join('');
 
@@ -225,8 +225,18 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
     }
   });
 
+  /** Refresh only the TVA countdowns, so scrolling and taps are never interrupted. */
+  const refreshSchedule = (): void => {
+    if (collapsed) return;
+    const lines = deps.getTva().lines;
+    for (const node of host.querySelectorAll<HTMLElement>('[data-tva-next]')) {
+      const line = lines[Number(node.dataset.tvaNext)];
+      if (line) node.textContent = departureText(line.next);
+    }
+  };
+
   render();
-  setInterval(render, 5000);
+  setInterval(refreshSchedule, 5000);
 
   return { render };
 }
