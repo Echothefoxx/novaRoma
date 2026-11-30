@@ -10,7 +10,7 @@ export interface SystemDef {
 /** One colour per smart-city feature, used by the 3D layer, the filters and the HUD. */
 export const SYSTEMS: SystemDef[] = [
   { id: 'traffic', label: 'Semáforos', color: 0x22d3ee, css: '#22d3ee' },
-  { id: 'drones', label: 'Drone network', color: 0xa78bfa, css: '#a78bfa' },
+  { id: 'drones', label: 'Rede de drones', color: 0xa78bfa, css: '#a78bfa' },
   { id: 'energy', label: 'Malha energética', color: 0xf5b942, css: '#f5b942' },
   { id: 'ferries', label: 'Balsas & Pontes autônomas', color: 0x34d399, css: '#34d399' },
   { id: 'terminals', label: 'Novos T.I.s', color: 0xfb7185, css: '#fb7185' },
