@@ -44,7 +44,7 @@ export class WaterbusView {
     this.boats = new THREE.InstancedMesh(
       hull,
       new THREE.MeshLambertMaterial({ color: SKY, emissive: 0x0b3b52 }),
-      Math.max(1, lines.length),
+      Math.max(1, lines.length * 3),
     );
     this.boats.frustumCulled = false;
     this.group.add(this.boats);

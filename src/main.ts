@@ -305,7 +305,7 @@ async function load(): Promise<void> {
   ]);
   scene.add(labels.group);
 
-  const agents = new Agents(800, drones.drones.length, peds.pool.length, ferries.ferries.length);
+  const agents = new Agents(600, drones.drones.length, peds.pool.length, ferries.ferries.length + 6);
   scene.add(agents.group);
 
   // ---- layer filters ----
@@ -493,6 +493,8 @@ async function load(): Promise<void> {
       const activity = activityAt(hourNow);
       traffic.setDemand(activity);
       peds.setDemand(activity);
+      ferries.setService(transitFactor);
+      waterbusService.setService(transitFactor);
       timeSlider.sync(hourNow);
     }
 
@@ -517,12 +519,17 @@ async function load(): Promise<void> {
           : '<div style="color:#8fd0a8">malha equilibrada</div>',
         `<div style="color:#8fa6b8">nuclear 620 MW seguindo a carga · solar 180 MW usina + 42 MW telhados</div>`,
       ].join('');
+      const suspendedTvaLines =
+        waterbusService.routes.length - new Set(waterbusService.ferries.map((f) => f.route)).size;
       hud.textContent = [
         `${traffic.active}/${traffic.fleetSize} veículos da frota · ${peds.active} pedestres`,
-        `TVA: barco a cada ${headwayText(waterbusService.headway(transitFactor))} por estação`,
-        `balsas a cada ${headwayText(ferries.headway(transitFactor))} · ônibus a cada ${headwayText(
-          terminals.headwayFor(transitFactor),
+        `TVA: ${waterbusService.ferries.length} barcos · barco a cada ${headwayText(
+          waterbusService.headway(transitFactor),
+        )} por estação${suspendedTvaLines > 0 ? ` · ${suspendedTvaLines} linhas suspensas` : ''}`,
+        `balsas: ${ferries.ferries.length} barcos · barco a cada ${headwayText(
+          ferries.headway(transitFactor),
         )}`,
+        `ônibus a cada ${headwayText(terminals.headwayFor(transitFactor))} nos terminais`,
         `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
           ? `calor de pedestres: ${heat.activePeople} caminhantes · pico ${heat.peak}/${heat.peakDistrict}`

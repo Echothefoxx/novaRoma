@@ -58,6 +58,8 @@ function sampleLeg(leg: Leg, distance: number, out: [number, number]): [number, 
 export class FerryService {
   readonly ferries: Ferry[] = [];
   private readonly legs: Leg[][] = [];
+  /** Route indices ordered by total length, so extra peak boats go to the busiest lines. */
+  private readonly busyOrder: number[] = [];
   private readonly byId = new Map<number, Dock>();
   private readonly a: [number, number] = [0, 0];
   private readonly b: [number, number] = [0, 0];
@@ -80,6 +82,7 @@ export class FerryService {
         legs.push(buildLeg(pts));
       }
       this.legs.push(legs);
+      this.busyOrder.push(r);
       this.ferries.push({
         id: this.ferries.length,
         route: r,
@@ -89,6 +92,55 @@ export class FerryService {
         t: 0,
         state: 'docked',
         dwell: 12,
+        onboard: 0,
+      });
+    }
+    this.busyOrder.sort(
+      (a, b) =>
+        this.legs[b].reduce((sum, leg) => sum + leg.length, 0) -
+        this.legs[a].reduce((sum, leg) => sum + leg.length, 0),
+    );
+  }
+
+  /**
+   * Match the fleet to the hourly service level: extra boats on the longest lines at
+   * peak, and the quietest lines tied up overnight so headways visibly change.
+   */
+  setService(service: number): void {
+    const frequency = serviceFrequency(service);
+    const targets = this.routes.map(() => 1);
+    if (frequency >= 1.02) {
+      targets[this.busyOrder[0]] += 1;
+      if (this.busyOrder.length > 1) targets[this.busyOrder[1]] += 1;
+    }
+    if (frequency >= 1.18) targets[this.busyOrder[0]] += 1;
+    if (frequency < 0.58) {
+      for (let i = 2; i < this.busyOrder.length; i++) targets[this.busyOrder[i]] = 0;
+    }
+    for (let r = 0; r < this.routes.length; r++) this.setRouteBoats(r, targets[r], frequency);
+  }
+
+  private setRouteBoats(route: number, boats: number, frequency: number): void {
+    const mine = this.ferries.filter((f) => f.route === route);
+    if (mine.length > boats) {
+      for (let i = mine.length - 1; i >= boats; i--) {
+        this.ferries.splice(this.ferries.indexOf(mine[i]), 1);
+      }
+      return;
+    }
+    const docks = this.routes[route].docks.length;
+    for (let i = mine.length; i < boats; i++) {
+      const at = docks > 1 ? Math.min(docks - 1, i) : 0;
+      this.ferries.push({
+        id: this.ferries.length,
+        route,
+        at,
+        to: at,
+        dir: 1,
+        t: 0,
+        state: 'docked',
+        // stagger the new boats so extra departures slot between the existing ones
+        dwell: (DWELL / frequency) * (i / boats),
         onboard: 0,
       });
     }
@@ -152,9 +204,11 @@ export class FerryService {
     for (let r = 0; r < this.routes.length; r++) {
       const n = this.routes[r].docks.length;
       if (n < 2) continue;
+      const boats = this.ferries.filter((f) => f.route === r).length;
+      if (boats === 0) continue;
       const oneWay = this.legs[r].reduce((sum, leg) => sum + (leg.length / cruise) * 1.2, 0);
       const cycle = 2 * oneWay + (DWELL / frequency) * n;
-      total += (cycle * n) / (2 * (n - 1));
+      total += (cycle * n) / (2 * (n - 1) * boats);
       lines++;
     }
     return lines > 0 ? total / lines : 0;
