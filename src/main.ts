@@ -123,7 +123,7 @@ async function load(): Promise<void> {
 
   const pads = rooftopPads(data.buildings, proj, focus, span * 0.32);
   const drones = new DroneFleet(pads, 40, focus);
-  const peds = new Pedestrians(graph, signals, 520, focus, span * 0.3);
+  const peds = new Pedestrians(graph, signals, 1400, focus, span * 0.3);
 
   const docks = pickDocks(data, proj);
   const routes: { docks: number[] }[] = [];
@@ -156,7 +156,10 @@ async function load(): Promise<void> {
   }
   const centro: [number, number] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
   const centroRadius = Math.max(60, Math.max(maxX - minX, maxZ - minZ) / 2);
-  peds.addWalkers(900, centro, centroRadius * 1.3);
+  peds.addWalkers(900, centro, centroRadius * 1.4);
+  // dense crowds on every street inside the three centro districts, so the
+  // heat overlay always has foot traffic to show
+  for (const district of heat.districts) peds.addWalkersIn(district.rings, 1500);
 
   const power = new PowerGrid({
     nuclearMW: 620,
@@ -311,9 +314,9 @@ async function load(): Promise<void> {
 
     // adaptive signal timing from live foot traffic (waiting + walkers nearby)
     adaptTimer += dt;
-    if (adaptTimer > 1) {
+    if (adaptTimer > 0.5) {
       adaptTimer = 0;
-      const CELL = 60;
+      const CELL = 50;
       const buckets = new Map<string, { x: number; z: number }[]>();
       const buf: [number, number] = [0, 0];
       for (const ped of peds.pool) {
@@ -340,7 +343,7 @@ async function load(): Promise<void> {
             const list = buckets.get(`${cx + dx}:${cz + dz}`);
             if (!list) continue;
             for (const p of list) {
-              if (Math.hypot(p.x - controller.pos[0], p.z - controller.pos[1]) < 45) near++;
+              if (Math.hypot(p.x - controller.pos[0], p.z - controller.pos[1]) < 55) near++;
             }
           }
         }
@@ -352,7 +355,7 @@ async function load(): Promise<void> {
 
     // heatmap sampling
     heatTimer += dt;
-    if (heatTimer > 0.4) {
+    if (heatTimer > 0.3) {
       heatTimer = 0;
       if (layers.heat) {
         pedPoints.length = 0;

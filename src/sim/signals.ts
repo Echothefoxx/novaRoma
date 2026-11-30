@@ -98,9 +98,9 @@ export class SignalSystem {
   setPedDemand(counts: Map<number, number>): void {
     for (const c of this.controllers) {
       c.pedDemand = counts.get(c.id) ?? 0;
-      const pedShare = Math.min(1, c.pedDemand / 12);
-      // heavy foot traffic -> shorter vehicle green; empty crossings -> longer green
-      c.activeGreen = c.green * (1.15 - 0.45 * pedShare);
+      const pedShare = Math.min(1, c.pedDemand / 8);
+      // crowded corners cut vehicle green hard; empty crossings get a longer green
+      c.activeGreen = c.green * (1.3 - 0.6 * pedShare);
     }
   }
 
@@ -128,9 +128,9 @@ export class SignalSystem {
           c.t = 0;
         }
       } else {
-        // foot traffic lengthens the walk window up to 16 s, low demand trims it
+        // foot traffic lengthens the walk window up to 22 s, low demand trims it
         const hold = c.pedWaiting
-          ? clamp(PED_CLEARANCE + c.pedDemand * 0.9, 4, 16)
+          ? clamp(PED_CLEARANCE + c.pedDemand * 1.1, 5, 22)
           : c.allRed;
         if (c.t < hold) {
           c.pedWalk = c.pedWaiting;

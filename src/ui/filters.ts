@@ -37,7 +37,7 @@ export function mountFilters(host: HTMLElement, layers: Layers, onChange: () => 
         `<span class="dot" style="background:${row.css}"></span> ${row.label}</label>`,
     ).join('')}</div>`,
     '<div style="color:#8fa6b8;font-size:11px;margin:-2px 0 9px;line-height:1.6">' +
-      'legenda: verde/amarelo/vermelho = semáforo · ciano = pedestres · halo/torre = ponto smart</div>',
+      'legenda: verde/amarelo/vermelho = semáforo adaptativo · ciano = pedestres · brilho no chão = heatmap de pedestres</div>',
     '<div style="display:flex;gap:6px">',
     '<button class="btn" data-mode="additions" style="flex:1">Só adições</button>',
     '<button class="btn" data-mode="all" style="flex:1">Tudo</button>',

@@ -2,6 +2,7 @@ import type { Vec2 } from './types';
 import type { Graph } from './types';
 import type { SignalSystem } from './signals';
 import { sampleLane } from './vehicles';
+import { insideDistrict } from '../geo/districts';
 
 export type PedState = 'walk' | 'wait' | 'cross';
 
@@ -16,7 +17,9 @@ export interface Ped {
 }
 
 const SIDEWALK = 4.2;
-const CROSS_TIME = 6;
+const CROSS_TIME = 5;
+/** Nobody stands at a curb longer than this, so walks never look frozen. */
+const MAX_WAIT = 12;
 
 /** Walkers follow lane offsets, request a crossing at signalised nodes, and only
  *  step off the curb in the controller's all-red ped window. */
@@ -37,21 +40,7 @@ export class Pedestrians {
         this.candidates.push(l.id);
       }
     }
-    if (this.candidates.length === 0) return;
-
-    for (let i = 0; i < count; i++) {
-      const laneId = this.candidates[(Math.random() * this.candidates.length) | 0];
-      const lane = graph.lanes[laneId];
-      this.pool.push({
-        lane: laneId,
-        s: Math.random() * lane.length * 0.9,
-        side: Math.random() < 0.5 ? 1 : -1,
-        state: 'walk',
-        t: 0,
-        speed: 1.2 + Math.random() * 0.6,
-        offset: SIDEWALK,
-      });
-    }
+    this.spawn(this.candidates, count);
   }
 
   /** Extra walkers concentrated on a hotspot (the centro districts). */
@@ -61,9 +50,25 @@ export class Pedestrians {
       const m = lane.pts[(lane.pts.length / 2) | 0];
       return Math.hypot(m[0] - centre[0], m[1] - centre[1]) < radius;
     });
-    if (near.length === 0) return;
+    this.spawn(near, count);
+  }
+
+  /** Dense crowd on the streets inside one district polygon. */
+  addWalkersIn(rings: Vec2[][], count: number): number {
+    const polygon = { name: '', rings };
+    const lanes = this.candidates.filter((id) => {
+      const lane = this.graph.lanes[id];
+      const m = lane.pts[(lane.pts.length / 2) | 0];
+      return insideDistrict(polygon, m[0], m[1]);
+    });
+    this.spawn(lanes, count);
+    return lanes.length;
+  }
+
+  private spawn(lanes: number[], count: number): void {
+    if (lanes.length === 0) return;
     for (let i = 0; i < count; i++) {
-      const laneId = near[(Math.random() * near.length) | 0];
+      const laneId = lanes[(Math.random() * lanes.length) | 0];
       const lane = this.graph.lanes[laneId];
       this.pool.push({
         lane: laneId,
@@ -71,8 +76,8 @@ export class Pedestrians {
         side: Math.random() < 0.5 ? 1 : -1,
         state: 'walk',
         t: 0,
-        speed: 1.1 + Math.random() * 0.7,
-        offset: SIDEWALK,
+        speed: 1.25 + Math.random() * 0.85,
+        offset: SIDEWALK + Math.random() * 2.4 - 1.2,
       });
     }
   }
@@ -96,7 +101,7 @@ export class Pedestrians {
         }
       } else if (p.state === 'wait') {
         p.t += dt;
-        if (this.signals.isPedWalk(lane.id) || p.t > 90) {
+        if (this.signals.isPedWalk(lane.id) || p.t > MAX_WAIT) {
           p.state = 'cross';
           p.t = 0;
         }
@@ -122,7 +127,7 @@ export class Pedestrians {
     }
     p.state = 'walk';
     p.t = 0;
-    p.offset = SIDEWALK;
+    p.offset = SIDEWALK + Math.random() * 2.4 - 1.2;
   }
 
   /** World position for the renderer: lane point offset sideways, mid-road while crossing. */

@@ -17,7 +17,7 @@ const SYS_FERRY = 0x34d399;
 function lampCode(c: Controller): number {
   if (c.pedWalk) return 3;
   if (c.phase >= c.groups.length) return 2;
-  return c.t > c.green - c.yellow ? 1 : 0;
+  return c.t > c.activeGreen - c.yellow ? 1 : 0;
 }
 
 /** Adds colour-coded markers for the three placeable smart systems. */

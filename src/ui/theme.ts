@@ -14,7 +14,7 @@ export const SYSTEMS: SystemDef[] = [
   { id: 'energy', label: 'Energy grid', color: 0xf5b942, css: '#f5b942' },
   { id: 'ferries', label: 'River ferries', color: 0x34d399, css: '#34d399' },
   { id: 'terminals', label: 'Integration terminals', color: 0xfb7185, css: '#fb7185' },
-  { id: 'waterbus', label: 'Fictional waterbus', color: 0x38bdf8, css: '#38bdf8' },
+  { id: 'waterbus', label: 'Waterbus', color: 0x38bdf8, css: '#38bdf8' },
 ];
 
 export const systemById = (id: SystemId): SystemDef => SYSTEMS.find((s) => s.id === id) as SystemDef;
