@@ -475,8 +475,8 @@ async function load(): Promise<void> {
           ? `foot heat: ${heat.activePeople} walkers · peak ${heat.peak}/${heat.peakDistrict}`
           : 'foot heat: off (ligue “Foot heatmap · centro”)',
         `${terminals.terminals.length} integration terminals · ${terminals.busCount} buses arriving`,
-        `waterbus ${waterbusNetwork.lines.length} lines · ${waterbusNetwork.docks.length} piers`,
-        `waterbus pax ${waterbusService.ferries.reduce((sum, f) => sum + Math.round(f.onboard), 0)}`,
+        `TVA ${waterbusNetwork.lines.length} linhas · ${waterbusNetwork.docks.length} estações`,
+        `TVA passageiros ${waterbusService.ferries.reduce((sum, f) => sum + Math.round(f.onboard), 0)}`,
         `${smartMarkers.count} 3D smart markers`,
         `heat cells ${heat.cells.length}`,
         `ferries ${ferries.ferries.map((f) => `${Math.round(f.onboard)}pax`).join('/')} · docks ${docks.length}`,
