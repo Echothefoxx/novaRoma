@@ -214,6 +214,23 @@ export class FerryService {
     return lines > 0 ? total / lines : 0;
   }
 
+  /** Wall seconds until the next boat on this route leaves its current pier. */
+  nextDeparture(route: number, service = 1): number {
+    const frequency = serviceFrequency(service);
+    let soonest = Infinity;
+    for (const f of this.ferries) {
+      if (f.route !== route) continue;
+      if (f.state === 'docked') {
+        soonest = Math.min(soonest, Math.max(0, f.dwell) / frequency);
+        continue;
+      }
+      const leg = this.legFor(f);
+      const speed = (f.t < 0.06 || f.t > 0.94 ? 1.6 : 6) * (0.85 + 0.15 * frequency);
+      soonest = Math.min(soonest, ((1 - f.t) * leg.length) / speed + DWELL / frequency);
+    }
+    return soonest;
+  }
+
   private dockAt(id: number): Dock {
     const dock = this.byId.get(id);
     if (dock) return dock;

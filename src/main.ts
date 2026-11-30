@@ -357,6 +357,8 @@ async function load(): Promise<void> {
   let adaptTimer = 0;
   const pedPoints: [number, number][] = [];
 
+  let transitFactor = 0.4 + 0.85 * activityAt(hourNow);
+
   mountWidget(phone, {
     onBuyFerry: (routeIndex) => {
       const route = routes[routeIndex];
@@ -374,11 +376,16 @@ async function load(): Promise<void> {
       buses: terminals.busCount,
       riders: terminals.terminals.reduce((sum, t) => sum + t.riders, 0),
     }),
+    getTva: () => ({
+      lines: waterbusNetwork.lines.map((line, i) => ({
+        name: line.name,
+        next: waterbusService.nextDeparture(i, transitFactor),
+      })),
+    }),
   });
 
   const clock = new THREE.Clock();
   let manualHour: number | null = null;
-  let transitFactor = 0.4 + 0.85 * activityAt(hourNow);
   const timeSlider = mountTimeSlider(
     need('time'),
     hourNow,

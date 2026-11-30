@@ -11,6 +11,8 @@ export interface WidgetDeps {
   onBuyFerry(routeIndex: number): void;
   getStats(): WidgetStats;
   getTerminals(): { count: number; buses: number; riders: number };
+  /** Next departure for each TVA line, in seconds (Infinity when suspended). */
+  getTva(): { lines: { name: string; next: number }[] };
 }
 
 interface RouteDef {
@@ -56,6 +58,12 @@ const ROUTES: RouteDef[] = [
 const VALID_MS = 2 * 60 * 60 * 1000;
 
 const money = (v: number): string => `R$ ${v.toFixed(2).replace('.', ',')}`;
+
+function departureText(seconds: number): string {
+  if (!Number.isFinite(seconds)) return 'suspensa';
+  if (seconds <= 30) return 'agora';
+  return `em ${Math.ceil(seconds / 60)} min`;
+}
 
 function clockOf(ms: number): string {
   const d = new Date(ms);
@@ -114,6 +122,15 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
     const terminals = deps.getTerminals();
     const now = Date.now();
 
+    const tvaRows = deps
+      .getTva()
+      .lines.map(
+        (line) =>
+          `<div class="route" style="padding:5px 0"><div class="name" style="font-weight:500">${line.name}</div>` +
+          `<span class="price">${departureText(line.next)}</span></div>`,
+      )
+      .join('');
+
     const routeRows = ROUTES.map((r) => {
       return (
         `<div class="route"><div><div class="name">${r.label}</div>` +
@@ -163,6 +180,10 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
         <div>${s.passengers} passageiros nas barcas</div>
         <div>${terminals.count} terminais integrados · ${terminals.buses} ônibus (${terminals.riders} pax)</div>
       </div>
+      <div class="card" style="padding:8px 10px">
+        <div class="muted" style="font-size:11px">TVA · próximas partidas</div>
+        ${tvaRows || '<div class="empty">Sem serviço agora.</div>'}
+      </div>
       <div class="tabs">
         <button data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">Comprar</button>
         <button data-tab="tickets" class="${tab === 'tickets' ? 'on' : ''}">Bilhetes (${tickets.length})</button>
@@ -205,7 +226,7 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
   });
 
   render();
-  setInterval(render, 15000);
+  setInterval(render, 5000);
 
   return { render };
 }
