@@ -69,17 +69,21 @@ export class Pedestrians {
   /** Dense crowd on the streets inside one district polygon. */
   addWalkersIn(rings: Vec2[][], count: number): number {
     const polygon = { name: '', rings };
-    const lanes = this.candidates.filter((id) => {
-      const lane = this.graph.lanes[id];
+    // not limited to `candidates`: the heat districts can sit outside the
+    // spawn radius around the city centre, and they still need walkers
+    const lanes: number[] = [];
+    for (const lane of this.graph.lanes) {
+      if (lane.length <= 40) continue;
       const m = lane.pts[(lane.pts.length / 2) | 0];
-      return insideDistrict(polygon, m[0], m[1]);
-    });
+      if (insideDistrict(polygon, m[0], m[1])) lanes.push(lane.id);
+    }
     this.spawn(lanes, count);
     return lanes.length;
   }
 
   private spawn(lanes: number[], count: number): void {
     if (lanes.length === 0) return;
+    const start = this.pool.length;
     for (let i = 0; i < count; i++) {
       const laneId = lanes[(Math.random() * lanes.length) | 0];
       const lane = this.graph.lanes[laneId];
@@ -92,6 +96,15 @@ export class Pedestrians {
         speed: 1.6 + Math.random() * 1.0,
         offset: SIDEWALK + Math.random() * 2.4 - 1.2,
       });
+    }
+    // Only the first `active` entries walk (setDemand scales that prefix), so
+    // mix newly spawned crowds into the front of the pool instead of leaving
+    // them all at the end, where later districts would never be seen.
+    for (let i = start; i < this.pool.length; i++) {
+      const k = (Math.random() * (i + 1)) | 0;
+      const tmp = this.pool[i];
+      this.pool[i] = this.pool[k];
+      this.pool[k] = tmp;
     }
   }
 
