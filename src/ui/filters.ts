@@ -19,7 +19,7 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  { id: 'base', label: 'Base city', css: '#8fa6b8' },
+  { id: 'base', label: 'Mapa da Cidade', css: '#8fa6b8' },
   { id: 'vehicles', label: 'Vehicles', css: '#d9e8f2' },
   ...SYSTEMS.map((s) => ({ id: s.id as LayerId, label: s.label, css: s.css })),
   { id: 'heat', label: 'Foot heatmap · centro', css: 'linear-gradient(90deg,#22d3ee,#f5b942,#ef4d5a)' },
