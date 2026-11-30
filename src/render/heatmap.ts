@@ -26,7 +26,7 @@ export class HeatmapView {
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.72,
         depthWrite: false,
         side: THREE.DoubleSide,
       }),

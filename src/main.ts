@@ -6,6 +6,7 @@ import { buildInfrastructure } from './render/infra';
 import { SystemMarkers } from './render/systems';
 import { HeatmapView } from './render/heatmap';
 import { buildTerminals } from './render/terminals';
+import { MapLabels, type LabelSpec } from './render/labels';
 import { TangentProjection } from './geo/project';
 import { loadDistricts } from './geo/districts';
 import { buildGraph } from './geo/graph';
@@ -164,7 +165,9 @@ async function load(): Promise<void> {
     batteryMWh: 200,
   });
 
-  const infra = buildInfrastructure([b.maxX - 900, b.maxZ + 1500], [b.minX + 1100, centre.y]);
+  const nuclearAt: [number, number] = [b.maxX - 900, b.maxZ + 1500];
+  const solarAt: [number, number] = [b.minX + 1100, centre.y];
+  const infra = buildInfrastructure(nuclearAt, solarAt);
   scene.add(infra.group);
 
   const markers = new SystemMarkers(signals, pads, docks);
@@ -180,6 +183,35 @@ async function load(): Promise<void> {
   const waterbusView = new WaterbusView(waterbusNetwork.lines, waterbusNetwork.docks);
   scene.add(waterbusView.group);
 
+  // ---- map labels: district names plus the highlighted smart assets ----
+  const districtLabels: LabelSpec[] = heat.districts.map((district) => {
+    let sx = 0;
+    let sz = 0;
+    let n = 0;
+    for (const ring of district.rings) {
+      for (const [x, z] of ring) {
+        sx += x;
+        sz += z;
+        n += 1;
+      }
+    }
+    return {
+      text: district.name,
+      x: n > 0 ? sx / n : centro[0],
+      z: n > 0 ? sz / n : centro[1],
+      color: '#ffd166',
+      size: 210,
+    };
+  });
+
+  const labels = new MapLabels([
+    ...districtLabels,
+    { text: 'Usina nuclear · 620 MW', x: nuclearAt[0], z: nuclearAt[1], color: '#f5b942', size: 240 },
+    { text: 'Fazenda solar · 180 MW', x: solarAt[0], z: solarAt[1], color: '#f5b942', size: 220 },
+    { text: 'Cais das barcas', x: docks[0].pos[0], z: docks[0].pos[1], color: '#34d399', size: 180 },
+  ]);
+  scene.add(labels.group);
+
   const agents = new Agents(800, drones.drones.length, peds.pool.length, ferries.ferries.length);
   scene.add(agents.group);
 
@@ -193,7 +225,7 @@ async function load(): Promise<void> {
     ferries: true,
     terminals: true,
     waterbus: true,
-    heat: false,
+    heat: true,
   };
   const applyLayers = (): void => {
     city.group.visible = layers.base;
@@ -405,6 +437,7 @@ async function load(): Promise<void> {
     waterbusNetwork,
     waterbusService,
     waterbusView,
+    labels,
     centro,
   };
 }

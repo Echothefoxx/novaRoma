@@ -13,26 +13,34 @@ export class WaterbusView {
   constructor(lines: WaterLine[], docks: Dock[]) {
     this.group.name = 'waterbus';
 
-    const lineMat = new THREE.LineBasicMaterial({ color: SKY, transparent: true, opacity: 0.8 });
+    // solid tubes instead of thin lines so the fictional routes read from city scale
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: SKY,
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
     for (const line of lines) {
-      const points = line.path.map(([x, z]) => new THREE.Vector3(x, 1.5, z));
-      const geo = new THREE.BufferGeometry().setFromPoints(points);
-      this.group.add(new THREE.Line(geo, lineMat));
+      const points = line.path.map(([x, z]) => new THREE.Vector3(x, 2.6, z));
+      if (points.length < 2) continue;
+      const curve = new THREE.CatmullRomCurve3(points);
+      const geo = new THREE.TubeGeometry(curve, Math.max(24, points.length * 3), 7, 8, false);
+      this.group.add(new THREE.Mesh(geo, lineMat));
     }
 
     const pierMat = new THREE.MeshBasicMaterial({ color: SKY });
-    const ringGeo = new THREE.TorusGeometry(10, 0.8, 8, 22);
+    const ringGeo = new THREE.TorusGeometry(14, 1.3, 8, 24);
     ringGeo.rotateX(-Math.PI / 2);
     for (const dock of docks) {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 1.6, 12), pierMat);
-      base.position.set(dock.pos[0], 0.8, dock.pos[1]);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 2.2, 12), pierMat);
+      base.position.set(dock.pos[0], 1.1, dock.pos[1]);
       const ring = new THREE.Mesh(ringGeo, pierMat);
-      ring.position.set(dock.pos[0], 2, dock.pos[1]);
+      ring.position.set(dock.pos[0], 3, dock.pos[1]);
       this.group.add(base, ring);
     }
 
-    const hull = new THREE.BoxGeometry(15, 1.8, 4.6);
-    hull.translate(0, 0.9, 0);
+    const hull = new THREE.BoxGeometry(18, 2.5, 5.6);
+    hull.translate(0, 1.25, 0);
     this.boats = new THREE.InstancedMesh(
       hull,
       new THREE.MeshLambertMaterial({ color: SKY, emissive: 0x0b3b52 }),

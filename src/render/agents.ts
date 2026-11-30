@@ -45,7 +45,7 @@ export class Agents {
     this.vehicles.frustumCulled = false;
     this.vehiclesGroup.add(this.vehicles);
 
-    const droneGeo = new THREE.BoxGeometry(1.8, 0.5, 1.8);
+    const droneGeo = new THREE.BoxGeometry(2.8, 0.8, 2.8);
     this.drones = new THREE.InstancedMesh(
       droneGeo,
       new THREE.MeshLambertMaterial({ color: SYS_DRONE, emissive: 0x35245a }),
@@ -54,7 +54,7 @@ export class Agents {
     this.drones.frustumCulled = false;
     this.dronesGroup.add(this.drones);
 
-    const pedGeo = new THREE.BoxGeometry(0.6, 1.75, 0.6);
+    const pedGeo = new THREE.BoxGeometry(0.85, 2, 0.85);
     pedGeo.translate(0, 0.875, 0);
     this.peds = new THREE.InstancedMesh(
       pedGeo,

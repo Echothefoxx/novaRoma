@@ -39,8 +39,8 @@ export class SystemMarkers {
     const dummy = new THREE.Object3D();
     const n = Math.max(1, this.controllers.length);
 
-    const poleGeo = new THREE.CylinderGeometry(0.7, 0.9, 6.4, 6);
-    poleGeo.translate(0, 3.2, 0);
+    const poleGeo = new THREE.CylinderGeometry(0.9, 1.25, 9.4, 6);
+    poleGeo.translate(0, 4.7, 0);
     const poles = new THREE.InstancedMesh(
       poleGeo,
       new THREE.MeshBasicMaterial({ color: SYS_TRAFFIC }),
@@ -48,7 +48,7 @@ export class SystemMarkers {
     );
     poles.frustumCulled = false;
 
-    const headGeo = new THREE.BoxGeometry(3.4, 3.4, 3.4);
+    const headGeo = new THREE.BoxGeometry(5.2, 5.2, 5.2);
     this.heads = new THREE.InstancedMesh(
       headGeo,
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -62,7 +62,7 @@ export class SystemMarkers {
       dummy.position.set(x, 0, z);
       dummy.updateMatrix();
       poles.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 7, z);
+      dummy.position.set(x, 10.2, z);
       dummy.updateMatrix();
       this.heads.setMatrixAt(i, dummy.matrix);
       this.heads.setColorAt(i, startColor);
@@ -75,14 +75,14 @@ export class SystemMarkers {
     this.group.add(this.signalsGroup);
 
     // drone charging pads
-    const ringGeo = new THREE.RingGeometry(7, 10.5, 20);
+    const ringGeo = new THREE.RingGeometry(9, 14, 22);
     ringGeo.rotateX(-Math.PI / 2);
     const rings = new THREE.InstancedMesh(
       ringGeo,
       new THREE.MeshBasicMaterial({
         color: SYS_DRONE,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.92,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
@@ -103,14 +103,24 @@ export class SystemMarkers {
 
     // ferry docks
     const dockMat = new THREE.MeshBasicMaterial({ color: SYS_FERRY });
-    const dockRingGeo = new THREE.TorusGeometry(12, 0.9, 8, 26);
+    const dockRingGeo = new THREE.TorusGeometry(16, 1.6, 8, 28);
     dockRingGeo.rotateX(-Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: SYS_FERRY,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const beamGeo = new THREE.CylinderGeometry(1.3, 1.3, 34, 10, 1, true);
     for (const dock of docks) {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.4, 16), dockMat);
-      base.position.set(dock.pos[0], 0.7, dock.pos[1]);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 2.4, 16), dockMat);
+      base.position.set(dock.pos[0], 1.2, dock.pos[1]);
       const ring = new THREE.Mesh(dockRingGeo, dockMat);
-      ring.position.set(dock.pos[0], 2.2, dock.pos[1]);
-      this.ferriesGroup.add(base, ring);
+      ring.position.set(dock.pos[0], 3, dock.pos[1]);
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(dock.pos[0], 17, dock.pos[1]);
+      this.ferriesGroup.add(base, ring, beam);
     }
     this.group.add(this.ferriesGroup);
   }

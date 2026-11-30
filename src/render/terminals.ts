@@ -60,11 +60,29 @@ export function buildTerminals(docks: Dock[], terminals: IntegrationTerminal[]):
     site.add(ramp);
 
     // quay ring so the interchange reads at city scale
-    const ringGeo = new THREE.TorusGeometry(33, 1.2, 8, 30);
+    const ringGeo = new THREE.TorusGeometry(37, 1.9, 8, 32);
     ringGeo.rotateX(-Math.PI / 2);
     const ring = new THREE.Mesh(ringGeo, accent);
-    ring.position.y = 1.8;
+    ring.position.y = 2.2;
     site.add(ring);
+
+    // beacon shaft + lamp make the interchange visible from across the city
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.4, 2.4, 46, 10, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: ROSE,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    beacon.position.y = 23;
+    site.add(beacon);
+
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(4.4, 12, 8), accent);
+    lamp.position.y = 46;
+    site.add(lamp);
 
     group.add(site);
   }

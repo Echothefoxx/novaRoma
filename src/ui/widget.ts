@@ -77,6 +77,7 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
   let nextCode = 4821;
   let tab: 'buy' | 'tickets' = 'buy';
   let notice = '';
+  let collapsed = true;
 
   const tickets: Ticket[] = [];
 
@@ -100,6 +101,16 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
 
   const render = (): void => {
     const s = deps.getStats();
+    host.classList.toggle('collapsed', collapsed);
+
+    if (collapsed) {
+      host.innerHTML =
+        `<button class="handle" data-expand="1" title="Abrir o app da cidade">` +
+        `<span><b>RECIFE SMART</b><span class="muted" style="margin-left:8px">${s.clock}</span></span>` +
+        '<span class="muted" style="font-size:11px">abrir ▾</span></button>';
+      return;
+    }
+
     const terminals = deps.getTerminals();
     const now = Date.now();
 
@@ -133,7 +144,12 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
             .join('');
 
     host.innerHTML = `<div class="screen">
-      <div class="brand"><b>RECIFE SMART</b><span class="muted">${s.clock}</span></div>
+      <div class="brand"><b>RECIFE SMART</b>
+        <span style="display:flex;align-items:center;gap:8px">
+          <span class="muted">${s.clock}</span>
+          <button class="icon-btn" data-collapse="1" title="Minimizar">–</button>
+        </span>
+      </div>
       <div class="card">
         <div class="muted">Carteira de transporte</div>
         <div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -158,6 +174,16 @@ export function mountWidget(host: HTMLElement, deps: WidgetDeps): { render(): vo
 
   host.addEventListener('click', (ev) => {
     const target = ev.target as HTMLElement;
+    if (target.closest('[data-expand]')) {
+      collapsed = false;
+      render();
+      return;
+    }
+    if (target.closest('[data-collapse]')) {
+      collapsed = true;
+      render();
+      return;
+    }
     const tabBtn = target.closest<HTMLElement>('[data-tab]');
     if (tabBtn) {
       tab = tabBtn.dataset.tab === 'tickets' ? 'tickets' : 'buy';
