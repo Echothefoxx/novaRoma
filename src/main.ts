@@ -7,6 +7,7 @@ import { SystemMarkers } from './render/systems';
 import { HeatmapView } from './render/heatmap';
 import { buildTerminals } from './render/terminals';
 import { MapLabels, type LabelSpec } from './render/labels';
+import { SmartMarkers, type SmartMarkerSpec } from './render/smartMarkers';
 import { TangentProjection } from './geo/project';
 import { loadDistricts } from './geo/districts';
 import { buildGraph } from './geo/graph';
@@ -185,6 +186,40 @@ async function load(): Promise<void> {
   const waterbusService = new FerryService(waterbusNetwork.docks, waterbusNetwork.routes);
   const waterbusView = new WaterbusView(waterbusNetwork.lines, waterbusNetwork.docks);
   scene.add(waterbusView.group);
+
+  // ---- hovering 3D markers, one per smart-city asset (always rendered) ----
+  const markerSpecs: SmartMarkerSpec[] = [
+    { label: 'Usina nuclear · 620 MW', kind: 'energy', x: nuclearAt[0], z: nuclearAt[1], y: 205, color: 0xf5b942 },
+    { label: 'Fazenda solar · 180 MW', kind: 'energy', x: solarAt[0], z: solarAt[1], y: 60, color: 0xf5b942 },
+    ...docks.map((dock) => ({
+      label: 'Cais das barcas',
+      kind: 'ferry' as const,
+      x: dock.pos[0],
+      z: dock.pos[1],
+      y: 85,
+      color: 0x34d399,
+    })),
+    ...terminals.terminals.map((terminal) => ({
+      label: terminal.name,
+      kind: 'terminal' as const,
+      x: docks[terminal.dock].pos[0],
+      z: docks[terminal.dock].pos[1],
+      y: 72,
+      color: 0xfb7185,
+    })),
+    ...waterbusNetwork.docks
+      .filter((pier) => !docks.some((d) => Math.hypot(d.pos[0] - pier.pos[0], d.pos[1] - pier.pos[1]) < 60))
+      .map((pier) => ({
+        label: 'Píer waterbus',
+        kind: 'waterbus' as const,
+        x: pier.pos[0],
+        z: pier.pos[1],
+        y: 48,
+        color: 0x38bdf8,
+      })),
+  ];
+  const smartMarkers = new SmartMarkers(markerSpecs);
+  scene.add(smartMarkers.group);
 
   // ---- map labels: district names plus the highlighted smart assets ----
   const districtLabels: LabelSpec[] = heat.districts.map((district) => {
@@ -381,6 +416,7 @@ async function load(): Promise<void> {
 
     agents.update(traffic, drones, peds, ferries);
     waterbusView.update(waterbusService);
+    smartMarkers.update(simTime);
 
     hudTimer += dt;
     if (hudTimer > 0.25) {
@@ -408,6 +444,7 @@ async function load(): Promise<void> {
         `${terminals.terminals.length} integration terminals · ${terminals.busCount} buses arriving`,
         `waterbus ${waterbusNetwork.lines.length} lines · ${waterbusNetwork.docks.length} piers`,
         `waterbus pax ${waterbusService.ferries.reduce((sum, f) => sum + Math.round(f.onboard), 0)}`,
+        `${smartMarkers.count} 3D smart markers`,
         `heat cells ${heat.cells.length}`,
         `ferries ${ferries.ferries.map((f) => `${Math.round(f.onboard)}pax`).join('/')} · docks ${docks.length}`,
         `drones ${drones.drones.length} (${drones.charging} charging) · sim ${simTime.toFixed(0)} s`,
@@ -440,6 +477,7 @@ async function load(): Promise<void> {
     waterbusNetwork,
     waterbusService,
     waterbusView,
+    smartMarkers,
     labels,
     centro,
   };
