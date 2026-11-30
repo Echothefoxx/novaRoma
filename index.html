@@ -103,6 +103,18 @@
       }
       .muted { color: #7f97a8; }
       .empty { color: #7f97a8; padding: 12px 0; text-align: center; }
+
+      #repo {
+        position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 12px; border-radius: 99px; text-decoration: none;
+        font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace;
+        color: #9fe9f5; background: rgba(10, 18, 26, 0.78);
+        border: 1px solid rgba(120, 170, 210, 0.18);
+        pointer-events: auto; opacity: 0.85; transition: opacity 0.15s, background 0.15s;
+      }
+      #repo:hover { opacity: 1; background: rgba(23, 97, 111, 0.92); color: #8ce9f7; }
+      #repo svg { width: 13px; height: 13px; fill: currentColor; }
     </style>
   </head>
   <body>
@@ -112,6 +124,16 @@
     <div id="phone" class="phone"></div>
     <div id="filters" class="panel interactive"></div>
     <div id="time" class="panel interactive"></div>
+    <a
+      id="repo"
+      href="https://github.com/Echothefoxx/novaRoma"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Abrir o repositório no GitHub"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-2.91-.88-2.91-2.79 0-.79.28-1.44.74-1.95-.07-.2-.32-.93.07-1.94 0 0 .6-.19 1.96.74a5.4 5.4 0 0 1 1.44-.2c.49 0 .98.07 1.44.2 1.36-.93 1.96-.74 1.96-.74.39 1.01.14 1.74.07 1.94.46.51.74 1.15.74 1.95 0 1.92-1.14 2.59-2.92 2.79.29.25.55.74.55 1.5 0 1.08-.01 1.95-.01 2.22 0 .21.15.46.55.38A7.99 7.99 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
