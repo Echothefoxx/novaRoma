@@ -20,9 +20,9 @@ interface Row {
 
 const ROWS: Row[] = [
   { id: 'base', label: 'Mapa da Cidade', css: '#8fa6b8' },
-  { id: 'vehicles', label: 'Vehicles', css: '#d9e8f2' },
+  { id: 'vehicles', label: 'Carros', css: '#d9e8f2' },
   ...SYSTEMS.map((s) => ({ id: s.id as LayerId, label: s.label, css: s.css })),
-  { id: 'heat', label: 'Foot heatmap · centro', css: 'linear-gradient(90deg,#22d3ee,#f5b942,#ef4d5a)' },
+  { id: 'heat', label: 'Mapa de Calor de Pedestres · centro', css: 'linear-gradient(90deg,#22d3ee,#f5b942,#ef4d5a)' },
 ];
 
 export function mountFilters(host: HTMLElement, layers: Layers, onChange: () => void): void {
@@ -37,7 +37,7 @@ export function mountFilters(host: HTMLElement, layers: Layers, onChange: () => 
         `<span class="dot" style="background:${row.css}"></span> ${row.label}</label>`,
     ).join('')}</div>`,
     '<div style="color:#8fa6b8;font-size:11px;margin:-2px 0 9px;line-height:1.6">' +
-      'legenda: verde/amarelo/vermelho = semáforo adaptativo · ciano = pedestres · brilho no chão = heatmap · pin 3D flutuante = adição smart</div>',
+      'LEGENDA: \n Verde/amarelo/vermelho - Semáforo adaptativo \n Ciano = Pedestres \n brilho no chão - Heatmap \n ps: freebuff n é bom de descrições @~@</div>',
     '<div style="display:flex;gap:6px">',
     '<button class="btn" data-mode="additions" style="flex:1">Só adições</button>',
     '<button class="btn" data-mode="all" style="flex:1">Tudo</button>',
