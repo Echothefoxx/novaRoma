@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/osm/
+data/raw/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,144 @@
+import type { Vec2 } from './types';
+import type { Graph } from './types';
+import type { SignalSystem } from './signals';
+import { sampleLane } from './vehicles';
+
+export type PedState = 'walk' | 'wait' | 'cross';
+
+export interface Ped {
+  lane: number;
+  s: number;
+  side: 1 | -1;
+  state: PedState;
+  t: number;
+  speed: number;
+  offset: number;
+}
+
+const SIDEWALK = 4.2;
+const CROSS_TIME = 6;
+
+/** Walkers follow lane offsets, request a crossing at signalised nodes, and only
+ *  step off the curb in the controller's all-red ped window. */
+export class Pedestrians {
+  readonly pool: Ped[] = [];
+  private readonly candidates: number[] = [];
+
+  constructor(
+    private readonly graph: Graph,
+    private readonly signals: SignalSystem,
+    count = 420,
+    centre: Vec2 = [0, 0],
+    radius = 2000,
+  ) {
+    for (const l of graph.lanes) {
+      const m = l.pts[(l.pts.length / 2) | 0];
+      if (l.length > 40 && Math.hypot(m[0] - centre[0], m[1] - centre[1]) < radius) {
+        this.candidates.push(l.id);
+      }
+    }
+    if (this.candidates.length === 0) return;
+
+    for (let i = 0; i < count; i++) {
+      const laneId = this.candidates[(Math.random() * this.candidates.length) | 0];
+      const lane = graph.lanes[laneId];
+      this.pool.push({
+        lane: laneId,
+        s: Math.random() * lane.length * 0.9,
+        side: Math.random() < 0.5 ? 1 : -1,
+        state: 'walk',
+        t: 0,
+        speed: 1.2 + Math.random() * 0.6,
+        offset: SIDEWALK,
+      });
+    }
+  }
+
+  /** Extra walkers concentrated on a hotspot (the centro districts). */
+  addWalkers(count: number, centre: Vec2, radius: number): void {
+    const near = this.candidates.filter((id) => {
+      const lane = this.graph.lanes[id];
+      const m = lane.pts[(lane.pts.length / 2) | 0];
+      return Math.hypot(m[0] - centre[0], m[1] - centre[1]) < radius;
+    });
+    if (near.length === 0) return;
+    for (let i = 0; i < count; i++) {
+      const laneId = near[(Math.random() * near.length) | 0];
+      const lane = this.graph.lanes[laneId];
+      this.pool.push({
+        lane: laneId,
+        s: Math.random() * lane.length * 0.9,
+        side: Math.random() < 0.5 ? 1 : -1,
+        state: 'walk',
+        t: 0,
+        speed: 1.1 + Math.random() * 0.7,
+        offset: SIDEWALK,
+      });
+    }
+  }
+
+  step(dt: number): void {
+    for (const p of this.pool) {
+      const lane = this.graph.lanes[p.lane];
+      if (!lane) continue;
+
+      if (p.state === 'walk') {
+        p.s += p.speed * dt;
+        if (p.s >= lane.length - 0.6) {
+          p.s = lane.length - 0.6;
+          if (this.signals.hasController(lane.id)) {
+            p.state = 'wait';
+            p.t = 0;
+            this.signals.requestCrossing(lane.id);
+          } else {
+            this.transition(p, lane);
+          }
+        }
+      } else if (p.state === 'wait') {
+        p.t += dt;
+        if (this.signals.isPedWalk(lane.id) || p.t > 90) {
+          p.state = 'cross';
+          p.t = 0;
+        }
+      } else {
+        p.t += dt;
+        if (p.t >= CROSS_TIME) {
+          p.side = p.side === 1 ? -1 : 1;
+          this.transition(p, lane);
+        }
+      }
+    }
+  }
+
+  private transition(p: Ped, lane: { id: number; next: number[] }): void {
+    const nextId = lane.next.length > 0 ? lane.next[(Math.random() * lane.next.length) | 0] : -1;
+    if (nextId === -1) {
+      const alt = this.candidates[(Math.random() * this.candidates.length) | 0] ?? lane.id;
+      p.lane = alt;
+      p.s = 0;
+    } else {
+      p.lane = nextId;
+      p.s = 0;
+    }
+    p.state = 'walk';
+    p.t = 0;
+    p.offset = SIDEWALK;
+  }
+
+  /** World position for the renderer: lane point offset sideways, mid-road while crossing. */
+  position(p: Ped, out: Vec2): Vec2 {
+    const lane = this.graph.lanes[p.lane];
+    sampleLane(lane, p.s, out);
+    const b = lane.pts[lane.pts.length - 1];
+    const a = lane.pts[Math.max(0, lane.pts.length - 2)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / len;
+    const nz = (b[0] - a[0]) / len;
+    const offset =
+      p.state === 'cross' ? p.offset * (1 - 2 * Math.min(1, p.t / CROSS_TIME)) * p.side : p.offset * p.side;
+    out[0] += nx * offset;
+    out[1] += nz * offset;
+    return out;
+  }
+
+}

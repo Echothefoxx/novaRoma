@@ -1,0 +1,421 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { buildCity } from './render/city';
+import { Agents } from './render/agents';
+import { buildInfrastructure } from './render/infra';
+import { SystemMarkers } from './render/systems';
+import { HeatmapView } from './render/heatmap';
+import { buildTerminals } from './render/terminals';
+import { TangentProjection } from './geo/project';
+import { loadDistricts } from './geo/districts';
+import { buildGraph } from './geo/graph';
+import { SignalSystem } from './sim/signals';
+import { Traffic } from './sim/vehicles';
+import { Pedestrians } from './sim/pedestrians';
+import { DroneFleet, rooftopPads } from './sim/drones';
+import { PowerGrid, type GridState } from './sim/grid';
+import { FerryService, type Dock } from './sim/ferries';
+import { FootHeat } from './sim/heat';
+import { IntegrationTerminals } from './sim/terminals';
+import { buildWaterbusNetwork } from './sim/waterbus';
+import { WaterbusView } from './render/waterbus';
+import { mountFilters, type Layers } from './ui/filters';
+import { mountWidget } from './ui/widget';
+import type { OsmCity } from './geo/types';
+
+function need(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`index.html is missing #${id}`);
+  return el;
+}
+
+const app = need('app');
+const hud = need('hud');
+const gridPanel = need('grid');
+const phone = need('phone');
+const filterHost = need('filters');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a2430);
+scene.fog = new THREE.Fog(0x1a2430, 3200, 11000);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 1, 30000);
+camera.position.set(1600, 1300, 1900);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0, 0);
+
+scene.add(new THREE.HemisphereLight(0xbcd4ff, 0x2a2f36, 1.15));
+const sun = new THREE.DirectionalLight(0xffe9c4, 1.9);
+sun.position.set(-900, 1600, 700);
+scene.add(sun);
+
+/** Capibaribe dock positions (lon, lat) used when OSM has no ferry terminals. */
+const FALLBACK_DOCKS: [number, number][] = [
+  [-34.872, -8.062],
+  [-34.879, -8.053],
+  [-34.887, -8.045],
+  [-34.896, -8.035],
+];
+
+function pickDocks(data: OsmCity, proj: TangentProjection): Dock[] {
+  const candidates = data.terminals.length >= 2 ? data.terminals : FALLBACK_DOCKS;
+  const docks: Dock[] = [];
+  for (const [lon, lat] of candidates) {
+    const pos = proj.toXZ(lon, lat);
+    if (docks.some((d) => Math.hypot(d.pos[0] - pos[0], d.pos[1] - pos[1]) < 180)) continue;
+    docks.push({ id: docks.length, pos, waiting: 0 });
+    if (docks.length >= 4) break;
+  }
+  if (docks.length < 2) {
+    FALLBACK_DOCKS.forEach(([lon, lat], i) => {
+      docks.push({ id: i, pos: proj.toXZ(lon, lat), waiting: 0 });
+    });
+  }
+  return docks;
+}
+
+function bar(label: string, value: string, fraction: number, color: string): string {
+  const w = Math.max(0, Math.min(1, fraction)) * 100;
+  return `<div class="row"><span class="lbl">${label}</span><span class="bar"><i style="width:${w.toFixed(
+    1,
+  )}%;background:${color}"></i></span><span class="val">${value}</span></div>`;
+}
+
+function clockString(hour: number): string {
+  return `${String(Math.floor(hour)).padStart(2, '0')}:${String(
+    Math.floor((hour % 1) * 60),
+  ).padStart(2, '0')}`;
+}
+
+async function load(): Promise<void> {
+  hud.textContent = 'fetching OSM extract…';
+  const res = await fetch('/osm/city.json');
+  if (!res.ok) throw new Error(`osm/city.json -> ${res.status}. Run: npm run fetch`);
+  const data = (await res.json()) as OsmCity;
+
+  hud.textContent = 'building city…';
+  const proj = new TangentProjection(data.origin[0], data.origin[1]);
+  const city = buildCity(data, proj);
+  scene.add(city.group);
+
+  const b = city.bounds;
+  const centre = new THREE.Vector2((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
+  const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
+  const focus: [number, number] = [
+    Math.abs(centre.x) > 0 ? centre.x : 0,
+    Math.abs(centre.y) > 0 ? centre.y : 0,
+  ];
+
+  const graph = buildGraph(data.roads, proj);
+  const signals = new SignalSystem(graph);
+  const traffic = new Traffic(graph, signals, 800, focus);
+  traffic.spawn(600, span * 0.32);
+
+  const pads = rooftopPads(data.buildings, proj, focus, span * 0.32);
+  const drones = new DroneFleet(pads, 40, focus);
+  const peds = new Pedestrians(graph, signals, 520, focus, span * 0.3);
+
+  const docks = pickDocks(data, proj);
+  const routes: { docks: number[] }[] = [];
+  const perRoute = Math.max(2, Math.ceil(docks.length / 2));
+  for (let i = 0; i < docks.length; i += perRoute) {
+    const ids = docks.slice(i, i + perRoute).map((d) => d.id);
+    if (ids.length >= 2) routes.push({ docks: ids });
+  }
+  const ferries = new FerryService(docks, routes.length > 0 ? routes : [{ docks: docks.map((d) => d.id) }]);
+
+  // ---- centro foot-traffic heatmap ----
+  const districts = await loadDistricts();
+  const heat = new FootHeat(districts, proj);
+  const heatView = new HeatmapView(heat);
+  scene.add(heatView.group);
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const district of heat.districts) {
+    for (const ring of district.rings) {
+      for (const [x, z] of ring) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minZ = Math.min(minZ, z);
+        maxZ = Math.max(maxZ, z);
+      }
+    }
+  }
+  const centro: [number, number] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  const centroRadius = Math.max(60, Math.max(maxX - minX, maxZ - minZ) / 2);
+  peds.addWalkers(900, centro, centroRadius * 1.3);
+
+  const power = new PowerGrid({
+    nuclearMW: 620,
+    solarFarmMW: 180,
+    solarRoofKW: 42000,
+    batteryMWh: 200,
+  });
+
+  const infra = buildInfrastructure([b.maxX - 900, b.maxZ + 1500], [b.minX + 1100, centre.y]);
+  scene.add(infra.group);
+
+  const markers = new SystemMarkers(signals, pads, docks);
+  scene.add(markers.group);
+
+  const terminals = new IntegrationTerminals(docks, routes.length > 0 ? routes : [{ docks: [0, 1] }]);
+  const terminalMeshes = buildTerminals(docks, terminals.terminals);
+  scene.add(terminalMeshes);
+
+  // fictional waterbus lines drawn along the real river/canal centrelines
+  const waterbusNetwork = buildWaterbusNetwork(data.water, proj, 100, focus, 6000);
+  const waterbusService = new FerryService(waterbusNetwork.docks, waterbusNetwork.routes);
+  const waterbusView = new WaterbusView(waterbusNetwork.lines, waterbusNetwork.docks);
+  scene.add(waterbusView.group);
+
+  const agents = new Agents(800, drones.drones.length, peds.pool.length, ferries.ferries.length);
+  scene.add(agents.group);
+
+  // ---- layer filters ----
+  const layers: Layers = {
+    base: true,
+    vehicles: true,
+    traffic: true,
+    drones: true,
+    energy: true,
+    ferries: true,
+    terminals: true,
+    waterbus: true,
+    heat: false,
+  };
+  const applyLayers = (): void => {
+    city.group.visible = layers.base;
+    agents.vehiclesGroup.visible = layers.vehicles;
+    agents.pedsGroup.visible = layers.traffic;
+    markers.signalsGroup.visible = layers.traffic;
+    agents.dronesGroup.visible = layers.drones;
+    markers.dronesGroup.visible = layers.drones;
+    infra.group.visible = layers.energy;
+    agents.ferriesGroup.visible = layers.ferries;
+    markers.ferriesGroup.visible = layers.ferries;
+    terminalMeshes.visible = layers.terminals;
+    waterbusView.group.visible = layers.waterbus;
+    heatView.group.visible = layers.heat;
+  };
+  mountFilters(filterHost, layers, applyLayers);
+  applyLayers();
+
+  controls.target.set(focus[0], 0, focus[1]);
+  camera.position.set(focus[0] + span * 0.18, span * 0.16, focus[1] + span * 0.2);
+  controls.update();
+
+  hud.textContent = [
+    `${city.stats.roads.toLocaleString()} road ways · ${city.stats.buildings.toLocaleString()} buildings`,
+    `${graph.lanes.length.toLocaleString()} lanes · ${signals.controllers.length.toLocaleString()} signals`,
+    `heat cells ${heat.cells.length} over ${districts.map((d) => d.name).join(', ')}`,
+    `terminals ${terminals.terminals.length} · built in ${city.stats.ms.toFixed(0)} ms`,
+  ].join('\n');
+
+  let simTime = 0;
+  let hourNow = 10;
+  let gridState: GridState = power.step(0, hourNow, 0);
+  let hudTimer = 0;
+  let pvTimer = 0;
+  let heatTimer = 0;
+  let adaptTimer = 0;
+  const pedPoints: [number, number][] = [];
+
+  mountWidget(phone, {
+    onBuyFerry: (routeIndex) => {
+      const route = routes[routeIndex];
+      if (route) docks[route.docks[0]].waiting += 1;
+    },
+    getStats: () => ({
+      clock: clockString(hourNow),
+      vehicles: traffic.active,
+      drones: drones.drones.length,
+      charging: drones.charging,
+      passengers: Math.round(ferries.ferries.reduce((sum, f) => sum + f.onboard, 0)),
+    }),
+    getTerminals: () => ({
+      count: terminals.terminals.length,
+      buses: terminals.busCount,
+      riders: terminals.terminals.reduce((sum, t) => sum + t.riders, 0),
+    }),
+  });
+
+  const clock = new THREE.Clock();
+  const STEP = 1 / 30;
+  let accumulator = 0;
+
+  const render = (): void => {
+    const dt = Math.min(clock.getDelta(), 0.2);
+    accumulator += dt;
+
+    while (accumulator >= STEP) {
+      simTime += STEP;
+      signals.step(STEP);
+      traffic.step(STEP);
+      peds.step(STEP);
+      drones.step(STEP, power.throttle());
+      ferries.step(STEP);
+      waterbusService.step(STEP);
+      terminals.step(STEP);
+      accumulator -= STEP;
+    }
+
+    hourNow = (10 + simTime / 60) % 24;
+    const chargeLoad = (drones.charging * 3.2 + ferries.ferries.length * 40) / 1000;
+    gridState = power.step(dt, hourNow, chargeLoad);
+
+    markers.update();
+
+    // adaptive signal timing from live foot traffic (waiting + walkers nearby)
+    adaptTimer += dt;
+    if (adaptTimer > 1) {
+      adaptTimer = 0;
+      const CELL = 60;
+      const buckets = new Map<string, { x: number; z: number }[]>();
+      const buf: [number, number] = [0, 0];
+      for (const ped of peds.pool) {
+        peds.position(ped, buf);
+        const key = `${Math.floor(buf[0] / CELL)}:${Math.floor(buf[1] / CELL)}`;
+        const list = buckets.get(key);
+        if (list) list.push({ x: buf[0], z: buf[1] });
+        else buckets.set(key, [{ x: buf[0], z: buf[1] }]);
+      }
+
+      const demand = new Map<number, number>();
+      for (const ped of peds.pool) {
+        if (ped.state !== 'wait') continue;
+        const controller = signals.controllerForLane(ped.lane);
+        if (controller) demand.set(controller.id, (demand.get(controller.id) ?? 0) + 2);
+      }
+
+      for (const controller of signals.controllers) {
+        const cx = Math.floor(controller.pos[0] / CELL);
+        const cz = Math.floor(controller.pos[1] / CELL);
+        let near = 0;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            const list = buckets.get(`${cx + dx}:${cz + dz}`);
+            if (!list) continue;
+            for (const p of list) {
+              if (Math.hypot(p.x - controller.pos[0], p.z - controller.pos[1]) < 45) near++;
+            }
+          }
+        }
+        if (near > 0) demand.set(controller.id, (demand.get(controller.id) ?? 0) + near);
+      }
+
+      signals.setPedDemand(demand);
+    }
+
+    // heatmap sampling
+    heatTimer += dt;
+    if (heatTimer > 0.4) {
+      heatTimer = 0;
+      if (layers.heat) {
+        pedPoints.length = 0;
+        for (const ped of peds.pool) {
+          const p: [number, number] = [0, 0];
+          peds.position(ped, p);
+          pedPoints.push(p);
+        }
+        heat.update(pedPoints);
+        heatView.refresh();
+      }
+    }
+
+    pvTimer += dt;
+    if (pvTimer > 0.25) {
+      pvTimer = 0;
+      const sunFactor = power.irradiance(hourNow);
+      city.setPv(sunFactor);
+      infra.setSolar(sunFactor);
+      sun.intensity = 0.35 + 1.65 * sunFactor;
+      scene.background = new THREE.Color().setHSL(0.58, 0.28, 0.08 + 0.14 * sunFactor);
+    }
+
+    agents.update(traffic, drones, peds, ferries);
+    waterbusView.update(waterbusService);
+
+    hudTimer += dt;
+    if (hudTimer > 0.25) {
+      hudTimer = 0;
+      const g = gridState;
+      gridPanel.innerHTML = [
+        `<div class="row"><span class="lbl">clock</span><span class="val">${clockString(hourNow)}</span></div>`,
+        bar('demand', `${g.demandMW.toFixed(0)} MW`, g.demandMW / 1000, '#e0a458'),
+        bar('nuclear', `${g.nuclearMW.toFixed(0)} MW`, g.nuclearMW / 1000, '#8fd0a8'),
+        bar('solar', `${g.solarMW.toFixed(0)} MW`, g.solarMW / 1000, '#f2d06b'),
+        bar('battery', `${g.socMWh.toFixed(0)} MWh`, g.socMWh / 200, '#7fb3e8'),
+        g.shedMW > 0
+          ? `<div style="color:#ff8f7a">load shedding ${g.shedMW.toFixed(0)} MW · chargers throttled to ${(
+              power.throttle() * 100
+            ).toFixed(0)}%</div>`
+          : '<div style="color:#8fd0a8">grid balanced</div>',
+        `<div style="color:#8fa6b8">nuclear 620 MW load-following · solar 180 MW farm + 42 MW rooftop</div>`,
+      ].join('');
+      hud.textContent = [
+        `${traffic.active} vehicles · ${peds.pool.length} pedestrians`,
+        `${signals.adaptiveCount()} foot-priority signals · ${signals.greenCount()} green`,
+        layers.heat
+          ? `foot heat: ${heat.activePeople} walkers · peak ${heat.peak}/${heat.peakDistrict}`
+          : 'foot heat: off (ligue “Foot heatmap · centro”)',
+        `${terminals.terminals.length} integration terminals · ${terminals.busCount} buses arriving`,
+        `waterbus ${waterbusNetwork.lines.length} lines · ${waterbusNetwork.docks.length} piers`,
+        `waterbus pax ${waterbusService.ferries.reduce((sum, f) => sum + Math.round(f.onboard), 0)}`,
+        `heat cells ${heat.cells.length}`,
+        `ferries ${ferries.ferries.map((f) => `${Math.round(f.onboard)}pax`).join('/')} · docks ${docks.length}`,
+        `drones ${drones.drones.length} (${drones.charging} charging) · sim ${simTime.toFixed(0)} s`,
+      ].join('\n');
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  };
+
+  renderer.setAnimationLoop(render);
+
+  // debug hook for tooling / console inspection
+  (window as unknown as { recife: unknown }).recife = {
+    scene,
+    camera,
+    renderer,
+    graph,
+    signals,
+    traffic,
+    peds,
+    drones,
+    ferries,
+    power,
+    markers,
+    layers,
+    heat,
+    heatView,
+    terminals,
+    waterbusNetwork,
+    waterbusService,
+    waterbusView,
+    centro,
+  };
+}
+
+load().catch((err: unknown) => {
+  hud.textContent = `failed: ${String(err)}\nRun: npm run fetch`;
+  console.error(err);
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});

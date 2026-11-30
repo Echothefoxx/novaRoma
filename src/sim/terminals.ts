@@ -1,0 +1,62 @@
+import type { Dock } from './ferries';
+import type { Route } from './ferries';
+
+export interface IntegrationTerminal {
+  id: number;
+  name: string;
+  dock: number;
+  buses: number;
+  riders: number;
+  timer: number;
+}
+
+const NAMES = ['Terminal Recife Antigo', 'Terminal Beberibe', 'Terminal Capibaribe', 'Terminal Boa Vista'];
+
+/** Canal-side integration terminals: buses feed passengers straight into a ferry dock queue. */
+export class IntegrationTerminals {
+  readonly terminals: IntegrationTerminal[] = [];
+
+  constructor(
+    private readonly docks: Dock[],
+    routes: Route[],
+  ) {
+    const used = new Set<number>();
+    for (const route of routes) {
+      const dock = route.docks[0];
+      if (used.has(dock)) continue;
+      used.add(dock);
+      this.terminals.push({
+        id: this.terminals.length,
+        name: NAMES[this.terminals.length % NAMES.length],
+        dock,
+        buses: 0,
+        riders: 0,
+        timer: 10 + Math.random() * 30,
+      });
+    }
+  }
+
+  step(dt: number): void {
+    for (const terminal of this.terminals) {
+      terminal.timer -= dt;
+      if (terminal.timer > 0) continue;
+      terminal.timer = 35 + Math.random() * 35;
+      const load = 2 + Math.floor(Math.random() * 5);
+      terminal.buses += 1;
+      terminal.riders += load;
+      const dock = this.docks[terminal.dock];
+      if (dock) dock.waiting += load;
+    }
+  }
+
+  ridersPerMinute(): number {
+    if (this.terminals.length === 0) return 0;
+    const total = this.terminals.reduce((sum, t) => sum + t.riders, 0);
+    const minutes = Math.max(1 / 60, 1);
+    return total / minutes;
+  }
+
+  get busCount(): number {
+    return this.terminals.reduce((sum, t) => sum + t.buses, 0);
+  }
+}
