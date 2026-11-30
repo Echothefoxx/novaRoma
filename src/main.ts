@@ -210,7 +210,7 @@ async function load(): Promise<void> {
     ...waterbusNetwork.docks
       .filter((pier) => !docks.some((d) => Math.hypot(d.pos[0] - pier.pos[0], d.pos[1] - pier.pos[1]) < 60))
       .map((pier) => ({
-        label: 'Píer waterbus',
+        label: 'Estação TVA',
         kind: 'waterbus' as const,
         x: pier.pos[0],
         z: pier.pos[1],
@@ -273,7 +273,7 @@ async function load(): Promise<void> {
       size: 150,
     })),
     ...waterbusNetwork.docks.slice(0, 2).map((pier) => ({
-      text: 'Píer waterbus',
+      text: 'Estação TVA',
       x: pier.pos[0],
       z: pier.pos[1],
       y: 36,
