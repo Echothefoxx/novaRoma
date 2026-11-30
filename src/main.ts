@@ -22,6 +22,7 @@ import { IntegrationTerminals } from './sim/terminals';
 import { buildWaterbusNetwork } from './sim/waterbus';
 import { WaterbusView } from './render/waterbus';
 import { mountFilters, type Layers } from './ui/filters';
+import { mountTimeSlider } from './ui/timeSlider';
 import { mountWidget } from './ui/widget';
 import type { OsmCity } from './geo/types';
 
@@ -55,7 +56,8 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.target.set(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xbcd4ff, 0x2a2f36, 1.15));
+const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x2a2f36, 1.15);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe9c4, 1.9);
 sun.position.set(-900, 1600, 700);
 scene.add(sun);
@@ -96,6 +98,20 @@ function clockString(hour: number): string {
   return `${String(Math.floor(hour)).padStart(2, '0')}:${String(
     Math.floor((hour % 1) * 60),
   ).padStart(2, '0')}`;
+}
+
+/** Daily demand curve: overnight lull, morning ramp, midday plateau, evening peak. */
+function activityAt(hour: number): number {
+  const h = ((hour % 24) + 24) % 24;
+  if (h < 5) return 0.12;
+  if (h < 7) return 0.12 + ((h - 5) / 2) * 0.45;
+  if (h < 9) return 0.57 + ((h - 7) / 2) * 0.38;
+  if (h < 12) return 0.95 - ((h - 9) / 3) * 0.2;
+  if (h < 14) return 0.75 + ((h - 12) / 2) * 0.2;
+  if (h < 17) return 0.95 - ((h - 14) / 3) * 0.15;
+  if (h < 19) return 0.8 + ((h - 17) / 2) * 0.2;
+  if (h < 22) return 1 - ((h - 19) / 3) * 0.55;
+  return Math.max(0.12, 0.45 - ((h - 22) / 2) * 0.33);
 }
 
 async function load(): Promise<void> {
@@ -355,6 +371,19 @@ async function load(): Promise<void> {
   });
 
   const clock = new THREE.Clock();
+  let manualHour: number | null = null;
+  let carTarget = traffic.active;
+  let pedTarget = peds.pool.length;
+  const timeSlider = mountTimeSlider(
+    need('time'),
+    hourNow,
+    (hour) => {
+      manualHour = hour;
+    },
+    () => {
+      manualHour = null;
+    },
+  );
   const STEP = 1 / 30;
   let accumulator = 0;
 
@@ -374,7 +403,7 @@ async function load(): Promise<void> {
       accumulator -= STEP;
     }
 
-    hourNow = (10 + simTime / 60) % 24;
+    hourNow = manualHour ?? (10 + simTime / 60) % 24;
     const chargeLoad = (drones.charging * 3.2 + ferries.ferries.length * 40) / 1000;
     gridState = power.step(dt, hourNow, chargeLoad);
 
@@ -387,7 +416,8 @@ async function load(): Promise<void> {
       const CELL = 50;
       const buckets = new Map<string, { x: number; z: number }[]>();
       const buf: [number, number] = [0, 0];
-      for (const ped of peds.pool) {
+      for (let i = 0; i < peds.active; i++) {
+        const ped = peds.pool[i];
         peds.position(ped, buf);
         const key = `${Math.floor(buf[0] / CELL)}:${Math.floor(buf[1] / CELL)}`;
         const list = buckets.get(key);
@@ -396,7 +426,8 @@ async function load(): Promise<void> {
       }
 
       const demand = new Map<number, number>();
-      for (const ped of peds.pool) {
+      for (let i = 0; i < peds.active; i++) {
+        const ped = peds.pool[i];
         if (ped.state !== 'wait') continue;
         const controller = signals.controllerForLane(ped.lane);
         if (controller) demand.set(controller.id, (demand.get(controller.id) ?? 0) + 2);
@@ -427,7 +458,8 @@ async function load(): Promise<void> {
       heatTimer = 0;
       if (layers.heat) {
         pedPoints.length = 0;
-        for (const ped of peds.pool) {
+        for (let i = 0; i < peds.active; i++) {
+          const ped = peds.pool[i];
           const p: [number, number] = [0, 0];
           peds.position(ped, p);
           pedPoints.push(p);
@@ -443,8 +475,26 @@ async function load(): Promise<void> {
       const sunFactor = power.irradiance(hourNow);
       city.setPv(sunFactor);
       infra.setSolar(sunFactor);
-      sun.intensity = 0.35 + 1.65 * sunFactor;
-      scene.background = new THREE.Color().setHSL(0.58, 0.28, 0.08 + 0.14 * sunFactor);
+      sun.intensity = 0.25 + 1.75 * sunFactor;
+      hemi.intensity = 0.45 + 0.9 * sunFactor;
+      // sky, fog and lights follow the hour, so the slider changes mood and contrast
+      const sky = new THREE.Color().setHSL(0.58, 0.28, 0.07 + 0.16 * sunFactor);
+      scene.background = sky;
+      if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(sky);
+
+      // car and foot traffic follow the same demand curve
+      const activity = activityAt(hourNow);
+      const cars = Math.round(600 * activity);
+      if (cars !== carTarget) {
+        carTarget = cars;
+        traffic.setActiveCount(cars);
+      }
+      const walkers = Math.round(peds.pool.length * (0.2 + 0.8 * activity));
+      if (walkers !== pedTarget) {
+        pedTarget = walkers;
+        peds.setActiveCount(walkers);
+      }
+      timeSlider.sync(hourNow);
     }
 
     agents.update(traffic, drones, peds, ferries);
@@ -469,7 +519,7 @@ async function load(): Promise<void> {
         `<div style="color:#8fa6b8">nuclear 620 MW seguindo a carga · solar 180 MW usina + 42 MW telhados</div>`,
       ].join('');
       hud.textContent = [
-        `${traffic.active} veículos · ${peds.pool.length} pedestres`,
+        `${traffic.active} veículos · ${peds.active} pedestres`,
         `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
           ? `calor de pedestres: ${heat.activePeople} caminhantes · pico ${heat.peak}/${heat.peakDistrict}`
@@ -513,6 +563,9 @@ async function load(): Promise<void> {
     smartMarkers,
     labels,
     centro,
+    setHour: (hour: number | null): void => {
+      manualHour = hour;
+    },
   };
 }
 

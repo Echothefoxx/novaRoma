@@ -109,7 +109,8 @@ export class Agents {
 
     // pedestrians
     let p = 0;
-    for (const ped of peds.pool) {
+    for (let i = 0; i < peds.active; i++) {
+      const ped = peds.pool[i];
       peds.position(ped, this.a);
       this.dummy.position.set(this.a[0], 0.1, this.a[1]);
       this.dummy.rotation.set(0, 0, 0);

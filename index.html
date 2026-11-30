@@ -18,6 +18,7 @@
       #hud { left: 12px; bottom: 12px; min-width: 290px; }
       #grid { left: 12px; top: 12px; min-width: 290px; }
       #filters { right: 12px; bottom: 12px; width: 300px; }
+      #time { left: 50%; top: 12px; transform: translateX(-50%); width: 300px; }
       .row { display: flex; align-items: center; gap: 8px; }
       .bar { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
       .bar > i { display: block; height: 100%; width: 0; }
@@ -110,6 +111,7 @@
     <div id="hud" class="panel">loading…</div>
     <div id="phone" class="phone"></div>
     <div id="filters" class="panel interactive"></div>
+    <div id="time" class="panel interactive"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

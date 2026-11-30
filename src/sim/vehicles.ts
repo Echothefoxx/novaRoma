@@ -30,6 +30,8 @@ export class Traffic {
   readonly pool: Vehicle[] = [];
   private readonly byLane = new Map<number, Vehicle[]>();
   private readonly centre: Vec2;
+  /** Lanes used when spawning, kept so cars can be revived as demand rises. */
+  private nearLanes: Lane[] = [];
 
   constructor(
     readonly graph: Graph,
@@ -49,6 +51,7 @@ export class Traffic {
       return Math.hypot(m[0] - this.centre[0], m[1] - this.centre[1]) < radius;
     });
     if (near.length === 0) return;
+    this.nearLanes = near;
 
     let placed = 0;
     for (const v of this.pool) {
@@ -59,6 +62,28 @@ export class Traffic {
       v.v = lane.limit * (0.5 + Math.random() * 0.3);
       v.alive = true;
       placed++;
+    }
+  }
+
+  /** Revive or retire cars so the visible fleet matches a demand level. */
+  setActiveCount(count: number): void {
+    const lanes = this.nearLanes.length > 0 ? this.nearLanes : this.graph.lanes;
+    if (lanes.length === 0) return;
+    const target = Math.max(0, Math.min(this.pool.length, Math.round(count)));
+    let live = 0;
+    for (const v of this.pool) {
+      if (live >= target) {
+        v.alive = false;
+        continue;
+      }
+      if (!v.alive) {
+        const lane = lanes[(Math.random() * lanes.length) | 0];
+        v.lane = lane.id;
+        v.s = Math.random() * lane.length * 0.8;
+        v.v = lane.limit * 0.5;
+        v.alive = true;
+      }
+      live++;
     }
   }
 

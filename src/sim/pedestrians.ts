@@ -25,6 +25,8 @@ const MAX_WAIT = 7;
  *  step off the curb in the controller's all-red ped window. */
 export class Pedestrians {
   readonly pool: Ped[] = [];
+  /** Walkers on the streets right now; the rest stay parked until demand rises. */
+  active = 0;
   private readonly candidates: number[] = [];
 
   constructor(
@@ -41,6 +43,12 @@ export class Pedestrians {
       }
     }
     this.spawn(this.candidates, count);
+    this.active = this.pool.length;
+  }
+
+  /** Show only the first `count` walkers, so foot traffic follows the hour. */
+  setActiveCount(count: number): void {
+    this.active = Math.max(0, Math.min(this.pool.length, Math.round(count)));
   }
 
   /** Extra walkers concentrated on a hotspot (the centro districts). */
@@ -83,7 +91,8 @@ export class Pedestrians {
   }
 
   step(dt: number): void {
-    for (const p of this.pool) {
+    for (let i = 0; i < this.active; i++) {
+      const p = this.pool[i];
       const lane = this.graph.lanes[p.lane];
       if (!lane) continue;
 
