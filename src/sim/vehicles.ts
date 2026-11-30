@@ -32,6 +32,8 @@ export class Traffic {
   private readonly centre: Vec2;
   /** Lanes used when spawning, kept so cars can be revived as demand rises. */
   private nearLanes: Lane[] = [];
+  /** Cars spawned for the fleet; the hourly demand sets how much of it is on the road. */
+  fleetSize = 0;
 
   constructor(
     readonly graph: Graph,
@@ -63,6 +65,12 @@ export class Traffic {
       v.alive = true;
       placed++;
     }
+    this.fleetSize = placed;
+  }
+
+  /** Put a share of the fleet on the road (0..1): low overnight, full at rush hour. */
+  setDemand(share: number): void {
+    this.setActiveCount(this.fleetSize * Math.max(0, Math.min(1, share)));
   }
 
   /** Revive or retire cars so the visible fleet matches a demand level. */

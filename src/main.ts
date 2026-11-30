@@ -372,7 +372,7 @@ async function load(): Promise<void> {
 
   const clock = new THREE.Clock();
   let manualHour: number | null = null;
-  let carTarget = traffic.active;
+  let transitFactor = 1;
   let pedTarget = peds.pool.length;
   const timeSlider = mountTimeSlider(
     need('time'),
@@ -397,9 +397,9 @@ async function load(): Promise<void> {
       traffic.step(STEP);
       peds.step(STEP);
       drones.step(STEP, power.throttle());
-      ferries.step(STEP);
-      waterbusService.step(STEP);
-      terminals.step(STEP);
+      ferries.step(STEP, transitFactor);
+      waterbusService.step(STEP, transitFactor);
+      terminals.step(STEP, transitFactor);
       accumulator -= STEP;
     }
 
@@ -482,13 +482,11 @@ async function load(): Promise<void> {
       scene.background = sky;
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(sky);
 
-      // car and foot traffic follow the same demand curve
+      // car traffic is a fleet: the hour sets the share of it that is on the road
       const activity = activityAt(hourNow);
-      const cars = Math.round(600 * activity);
-      if (cars !== carTarget) {
-        carTarget = cars;
-        traffic.setActiveCount(cars);
-      }
+      traffic.setDemand(activity);
+      // public transport timetables follow the same curve (fewer boats/buses at night)
+      transitFactor = Math.max(0.3, Math.min(1.3, 0.4 + 0.85 * activity));
       const walkers = Math.round(peds.pool.length * (0.2 + 0.8 * activity));
       if (walkers !== pedTarget) {
         pedTarget = walkers;
@@ -519,7 +517,9 @@ async function load(): Promise<void> {
         `<div style="color:#8fa6b8">nuclear 620 MW seguindo a carga · solar 180 MW usina + 42 MW telhados</div>`,
       ].join('');
       hud.textContent = [
-        `${traffic.active} veículos · ${peds.active} pedestres`,
+        `${traffic.active}/${traffic.fleetSize} veículos da frota · ${peds.active} pedestres`,
+        `transporte público a ${Math.round(transitFactor * 100)}% da frequência`,
+        `frota de drones ${drones.drones.length} · balsas ${ferries.ferries.length}`,
         `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
           ? `calor de pedestres: ${heat.activePeople} caminhantes · pico ${heat.peak}/${heat.peakDistrict}`
@@ -566,6 +566,7 @@ async function load(): Promise<void> {
     setHour: (hour: number | null): void => {
       manualHour = hour;
     },
+    transit: (): number => transitFactor,
   };
 }
 

@@ -36,11 +36,13 @@ export class IntegrationTerminals {
     }
   }
 
-  step(dt: number): void {
+  /** `service` scales bus frequency: 0.4 overnight, 1.3 at the evening peak. */
+  step(dt: number, service = 1): void {
+    const frequency = Math.max(0.2, Math.min(2, service));
     for (const terminal of this.terminals) {
-      terminal.timer -= dt;
+      terminal.timer -= dt * frequency;
       if (terminal.timer > 0) continue;
-      terminal.timer = 35 + Math.random() * 35;
+      terminal.timer = (35 + Math.random() * 35) / frequency;
       const load = 2 + Math.floor(Math.random() * 5);
       terminal.buses += 1;
       terminal.riders += load;

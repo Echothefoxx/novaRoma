@@ -92,16 +92,18 @@ export class FerryService {
     }
   }
 
-  step(dt: number): void {
+  /** `service` scales the timetable: 0.4 overnight, 1.3 at the evening peak. */
+  step(dt: number, service = 1): void {
+    const frequency = Math.max(0.2, Math.min(2, service));
     // passengers keep arriving at every terminal, docked or not
-    for (const d of this.docks) d.waiting += dt * 0.35;
+    for (const d of this.docks) d.waiting += dt * 0.35 * frequency;
 
     for (const f of this.ferries) {
       const route = this.routes[f.route];
       if (f.state === 'docked') {
         const dock = this.dockAt(route.docks[f.at]);
         if (f.dwell > 0) {
-          f.dwell -= dt;
+          f.dwell -= dt * frequency;
           if (dock.waiting >= EARLY_DEPART) f.dwell = 0;
           else continue;
         }
@@ -125,7 +127,7 @@ export class FerryService {
       }
 
       const leg = this.legs[f.route][Math.min(f.at, f.to)];
-      const speed = f.t < 0.06 || f.t > 0.94 ? 1.6 : 6;
+      const speed = (f.t < 0.06 || f.t > 0.94 ? 1.6 : 6) * (0.85 + 0.15 * frequency);
       f.t += (speed * dt) / Math.max(leg.length, 1);
       if (f.t >= 1) {
         f.at = f.to;
