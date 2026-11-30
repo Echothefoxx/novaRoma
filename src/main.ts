@@ -456,31 +456,31 @@ async function load(): Promise<void> {
       hudTimer = 0;
       const g = gridState;
       gridPanel.innerHTML = [
-        `<div class="row"><span class="lbl">clock</span><span class="val">${clockString(hourNow)}</span></div>`,
-        bar('demand', `${g.demandMW.toFixed(0)} MW`, g.demandMW / 1000, '#e0a458'),
+        `<div class="row"><span class="lbl">relógio</span><span class="val">${clockString(hourNow)}</span></div>`,
+        bar('demanda', `${g.demandMW.toFixed(0)} MW`, g.demandMW / 1000, '#e0a458'),
         bar('nuclear', `${g.nuclearMW.toFixed(0)} MW`, g.nuclearMW / 1000, '#8fd0a8'),
         bar('solar', `${g.solarMW.toFixed(0)} MW`, g.solarMW / 1000, '#f2d06b'),
-        bar('battery', `${g.socMWh.toFixed(0)} MWh`, g.socMWh / 200, '#7fb3e8'),
+        bar('bateria', `${g.socMWh.toFixed(0)} MWh`, g.socMWh / 200, '#7fb3e8'),
         g.shedMW > 0
-          ? `<div style="color:#ff8f7a">load shedding ${g.shedMW.toFixed(0)} MW · chargers throttled to ${(
+          ? `<div style="color:#ff8f7a">corte de carga ${g.shedMW.toFixed(0)} MW · carregadores limitados a ${(
               power.throttle() * 100
             ).toFixed(0)}%</div>`
-          : '<div style="color:#8fd0a8">grid balanced</div>',
-        `<div style="color:#8fa6b8">nuclear 620 MW load-following · solar 180 MW farm + 42 MW rooftop</div>`,
+          : '<div style="color:#8fd0a8">malha equilibrada</div>',
+        `<div style="color:#8fa6b8">nuclear 620 MW seguindo a carga · solar 180 MW usina + 42 MW telhados</div>`,
       ].join('');
       hud.textContent = [
-        `${traffic.active} vehicles · ${peds.pool.length} pedestrians`,
-        `${signals.adaptiveCount()} foot-priority signals · ${signals.greenCount()} green`,
+        `${traffic.active} veículos · ${peds.pool.length} pedestres`,
+        `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
-          ? `foot heat: ${heat.activePeople} walkers · peak ${heat.peak}/${heat.peakDistrict}`
-          : 'foot heat: off (ligue “Foot heatmap · centro”)',
-        `${terminals.terminals.length} integration terminals · ${terminals.busCount} buses arriving`,
+          ? `calor de pedestres: ${heat.activePeople} caminhantes · pico ${heat.peak}/${heat.peakDistrict}`
+          : 'calor de pedestres: desligado (ligue “Mapa de Calor de Pedestres · centro”)',
+        `${terminals.terminals.length} terminais de integração · ${terminals.busCount} ônibus chegando`,
         `TVA ${waterbusNetwork.lines.length} linhas · ${waterbusNetwork.docks.length} estações`,
         `TVA passageiros ${waterbusService.ferries.reduce((sum, f) => sum + Math.round(f.onboard), 0)}`,
-        `${smartMarkers.count} 3D smart markers`,
-        `heat cells ${heat.cells.length}`,
-        `ferries ${ferries.ferries.map((f) => `${Math.round(f.onboard)}pax`).join('/')} · docks ${docks.length}`,
-        `drones ${drones.drones.length} (${drones.charging} charging) · sim ${simTime.toFixed(0)} s`,
+        `${smartMarkers.count} marcadores 3D`,
+        `${heat.cells.length} células de calor`,
+        `balsas ${ferries.ferries.map((f) => `${Math.round(f.onboard)} passageiros`).join('/')} · atracadouros ${docks.length}`,
+        `drones ${drones.drones.length} (${drones.charging} carregando) · simulação ${simTime.toFixed(0)} s`,
       ].join('\n');
     }
 
