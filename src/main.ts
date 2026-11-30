@@ -141,7 +141,7 @@ async function load(): Promise<void> {
 
   const graph = buildGraph(data.roads, proj);
   const signals = new SignalSystem(graph);
-  const traffic = new Traffic(graph, signals, 800, focus);
+  const traffic = new Traffic(graph, signals, 600, focus);
   traffic.spawn(600, span * 0.32);
 
   const pads = rooftopPads(data.buildings, proj, focus, span * 0.32);
@@ -378,8 +378,7 @@ async function load(): Promise<void> {
 
   const clock = new THREE.Clock();
   let manualHour: number | null = null;
-  let transitFactor = 1;
-  let pedTarget = peds.pool.length;
+  let transitFactor = 0.4 + 0.85 * activityAt(hourNow);
   const timeSlider = mountTimeSlider(
     need('time'),
     hourNow,
@@ -399,6 +398,9 @@ async function load(): Promise<void> {
 
     while (accumulator >= STEP) {
       simTime += STEP;
+      // advance the clock before stepping so transit timetables never lag a frame
+      hourNow = manualHour ?? (10 + simTime / 60) % 24;
+      transitFactor = 0.4 + 0.85 * activityAt(hourNow);
       signals.step(STEP);
       traffic.step(STEP);
       peds.step(STEP);
@@ -409,7 +411,6 @@ async function load(): Promise<void> {
       accumulator -= STEP;
     }
 
-    hourNow = manualHour ?? (10 + simTime / 60) % 24;
     const chargeLoad = (drones.charging * 3.2 + ferries.ferries.length * 40) / 1000;
     gridState = power.step(dt, hourNow, chargeLoad);
 
@@ -488,16 +489,10 @@ async function load(): Promise<void> {
       scene.background = sky;
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(sky);
 
-      // car traffic is a fleet: the hour sets the share of it that is on the road
+      // cars and walkers both follow the daily demand curve
       const activity = activityAt(hourNow);
       traffic.setDemand(activity);
-      // public transport timetables follow the same curve (fewer boats/buses at night)
-      transitFactor = Math.max(0.3, Math.min(1.3, 0.4 + 0.85 * activity));
-      const walkers = Math.round(peds.pool.length * (0.2 + 0.8 * activity));
-      if (walkers !== pedTarget) {
-        pedTarget = walkers;
-        peds.setActiveCount(walkers);
-      }
+      peds.setDemand(activity);
       timeSlider.sync(hourNow);
     }
 
@@ -528,8 +523,6 @@ async function load(): Promise<void> {
         `balsas a cada ${headwayText(ferries.headway(transitFactor))} · ônibus a cada ${headwayText(
           terminals.headwayFor(transitFactor),
         )}`,
-        `serviço público a ${Math.round(transitFactor * 100)}% da frequência`,
-        `frota de drones ${drones.drones.length} · balsas ${ferries.ferries.length}`,
         `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
           ? `calor de pedestres: ${heat.activePeople} caminhantes · pico ${heat.peak}/${heat.peakDistrict}`

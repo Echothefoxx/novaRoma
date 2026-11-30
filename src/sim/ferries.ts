@@ -1,3 +1,5 @@
+import { serviceFrequency } from './types';
+
 export interface Dock {
   id: number;
   pos: [number, number];
@@ -94,7 +96,7 @@ export class FerryService {
 
   /** `service` scales the timetable: 0.4 overnight, 1.3 at the evening peak. */
   step(dt: number, service = 1): void {
-    const frequency = Math.max(0.2, Math.min(2, service));
+    const frequency = serviceFrequency(service);
     // passengers keep arriving at every terminal, docked or not
     for (const d of this.docks) d.waiting += dt * 0.35 * frequency;
 
@@ -143,7 +145,7 @@ export class FerryService {
    * one boat per line runs a round trip, and mid-route stations see it twice a cycle.
    */
   headway(service = 1): number {
-    const frequency = Math.max(0.2, Math.min(2, service));
+    const frequency = serviceFrequency(service);
     const cruise = 6 * (0.85 + 0.15 * frequency);
     let total = 0;
     let lines = 0;

@@ -74,7 +74,7 @@ export class Traffic {
   }
 
   /** Revive or retire cars so the visible fleet matches a demand level. */
-  setActiveCount(count: number): void {
+  private setActiveCount(count: number): void {
     const lanes = this.nearLanes.length > 0 ? this.nearLanes : this.graph.lanes;
     if (lanes.length === 0) return;
     const target = Math.max(0, Math.min(this.pool.length, Math.round(count)));

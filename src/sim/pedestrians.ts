@@ -47,8 +47,13 @@ export class Pedestrians {
   }
 
   /** Show only the first `count` walkers, so foot traffic follows the hour. */
-  setActiveCount(count: number): void {
+  private setActiveCount(count: number): void {
     this.active = Math.max(0, Math.min(this.pool.length, Math.round(count)));
+  }
+
+  /** Foot traffic as a share of the resident crowd, mirroring the car fleet demand. */
+  setDemand(share: number): void {
+    this.setActiveCount(this.pool.length * (0.2 + 0.8 * Math.max(0, Math.min(1, share))));
   }
 
   /** Extra walkers concentrated on a hotspot (the centro districts). */

@@ -1,5 +1,6 @@
 import type { Dock } from './ferries';
 import type { Route } from './ferries';
+import { serviceFrequency } from './types';
 
 export interface IntegrationTerminal {
   id: number;
@@ -38,7 +39,7 @@ export class IntegrationTerminals {
 
   /** `service` scales bus frequency: 0.4 overnight, 1.3 at the evening peak. */
   step(dt: number, service = 1): void {
-    const frequency = Math.max(0.2, Math.min(2, service));
+    const frequency = serviceFrequency(service);
     for (const terminal of this.terminals) {
       terminal.timer -= dt * frequency;
       if (terminal.timer > 0) continue;
@@ -53,7 +54,7 @@ export class IntegrationTerminals {
 
   /** Mean scheduled bus interval in seconds for this service level. */
   headwayFor(service = 1): number {
-    const frequency = Math.max(0.2, Math.min(2, service));
+    const frequency = serviceFrequency(service);
     return 43.75 / frequency;
   }
 
