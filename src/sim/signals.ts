@@ -24,6 +24,10 @@ const GREEN_MAX = 26;
 const YELLOW = 3;
 const ALL_RED = 2;
 const PED_CLEARANCE = 7;
+/** At or above this many walkers the junction holds vehicles on red for the crowd. */
+export const CROWDED = 9;
+/** Below this foot count the corner is skipped and cars keep the green. */
+const QUIET = 3;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
 
@@ -99,8 +103,9 @@ export class SignalSystem {
     for (const c of this.controllers) {
       c.pedDemand = counts.get(c.id) ?? 0;
       const pedShare = Math.min(1, c.pedDemand / 8);
-      // crowded corners cut vehicle green hard; empty crossings get a longer green
-      c.activeGreen = c.green * (1.3 - 0.6 * pedShare);
+      // crowded corners starve vehicle green; quiet ones get a longer green
+      c.activeGreen =
+        c.pedDemand >= CROWDED ? Math.max(5, c.green * 0.3) : c.green * (1.35 - 0.65 * pedShare);
     }
   }
 
@@ -128,12 +133,17 @@ export class SignalSystem {
           c.t = 0;
         }
       } else {
-        // foot traffic lengthens the walk window up to 22 s, low demand trims it
-        const hold = c.pedWaiting
-          ? clamp(PED_CLEARANCE + c.pedDemand * 1.1, 5, 22)
+        // Heavy foot traffic keeps the vehicles on red through a long crossing
+        // window; quiet corners fall back to a plain all-red and let cars go.
+        const crowded = c.pedDemand >= CROWDED;
+        const walkWanted = (c.pedWaiting || crowded) && c.pedDemand >= QUIET;
+        const hold = walkWanted
+          ? crowded
+            ? clamp(PED_CLEARANCE + c.pedDemand * 1.4, 12, 30)
+            : clamp(PED_CLEARANCE + c.pedDemand * 1.2, 5, 24)
           : c.allRed;
         if (c.t < hold) {
-          c.pedWalk = c.pedWaiting;
+          c.pedWalk = walkWanted;
           continue;
         }
         c.phase = 0;

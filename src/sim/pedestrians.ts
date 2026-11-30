@@ -17,9 +17,9 @@ export interface Ped {
 }
 
 const SIDEWALK = 4.2;
-const CROSS_TIME = 5;
+const CROSS_TIME = 4;
 /** Nobody stands at a curb longer than this, so walks never look frozen. */
-const MAX_WAIT = 12;
+const MAX_WAIT = 7;
 
 /** Walkers follow lane offsets, request a crossing at signalised nodes, and only
  *  step off the curb in the controller's all-red ped window. */
@@ -76,7 +76,7 @@ export class Pedestrians {
         side: Math.random() < 0.5 ? 1 : -1,
         state: 'walk',
         t: 0,
-        speed: 1.25 + Math.random() * 0.85,
+        speed: 1.6 + Math.random() * 1.0,
         offset: SIDEWALK + Math.random() * 2.4 - 1.2,
       });
     }

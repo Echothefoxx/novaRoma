@@ -242,11 +242,44 @@ async function load(): Promise<void> {
     };
   });
 
+  // a spread-out subset of rooftop pads so the charging network is named without clutter
+  const namedPads: typeof pads = [];
+  for (const pad of pads) {
+    if (namedPads.length >= 8) break;
+    if (namedPads.every((p) => Math.hypot(p.pos[0] - pad.pos[0], p.pos[1] - pad.pos[1]) > 520)) {
+      namedPads.push(pad);
+    }
+  }
+
   const labels = new MapLabels([
     ...districtLabels,
     { text: 'Usina nuclear · 620 MW', x: nuclearAt[0], z: nuclearAt[1], color: '#f5b942', size: 240 },
     { text: 'Fazenda solar · 180 MW', x: solarAt[0], z: solarAt[1], color: '#f5b942', size: 220 },
     { text: 'Cais das barcas', x: docks[0].pos[0], z: docks[0].pos[1], color: '#34d399', size: 180 },
+    ...namedPads.map((pad) => ({
+      text: 'Recarga de drones',
+      x: pad.pos[0],
+      z: pad.pos[1],
+      y: pad.y + 24,
+      color: '#a78bfa',
+      size: 130,
+    })),
+    ...terminals.terminals.map((terminal) => ({
+      text: terminal.name,
+      x: docks[terminal.dock].pos[0],
+      z: docks[terminal.dock].pos[1],
+      y: 62,
+      color: '#fb7185',
+      size: 150,
+    })),
+    ...waterbusNetwork.docks.slice(0, 2).map((pier) => ({
+      text: 'Píer waterbus',
+      x: pier.pos[0],
+      z: pier.pos[1],
+      y: 36,
+      color: '#38bdf8',
+      size: 130,
+    })),
   ]);
   scene.add(labels.group);
 
