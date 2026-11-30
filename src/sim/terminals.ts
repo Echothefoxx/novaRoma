@@ -51,6 +51,12 @@ export class IntegrationTerminals {
     }
   }
 
+  /** Mean scheduled bus interval in seconds for this service level. */
+  headwayFor(service = 1): number {
+    const frequency = Math.max(0.2, Math.min(2, service));
+    return 43.75 / frequency;
+  }
+
   ridersPerMinute(): number {
     if (this.terminals.length === 0) return 0;
     const total = this.terminals.reduce((sum, t) => sum + t.riders, 0);

@@ -138,6 +138,26 @@ export class FerryService {
     }
   }
 
+  /**
+   * Scheduled wait between boats at a station for this service level, in seconds:
+   * one boat per line runs a round trip, and mid-route stations see it twice a cycle.
+   */
+  headway(service = 1): number {
+    const frequency = Math.max(0.2, Math.min(2, service));
+    const cruise = 6 * (0.85 + 0.15 * frequency);
+    let total = 0;
+    let lines = 0;
+    for (let r = 0; r < this.routes.length; r++) {
+      const n = this.routes[r].docks.length;
+      if (n < 2) continue;
+      const oneWay = this.legs[r].reduce((sum, leg) => sum + (leg.length / cruise) * 1.2, 0);
+      const cycle = 2 * oneWay + (DWELL / frequency) * n;
+      total += (cycle * n) / (2 * (n - 1));
+      lines++;
+    }
+    return lines > 0 ? total / lines : 0;
+  }
+
   private dockAt(id: number): Dock {
     const dock = this.byId.get(id);
     if (dock) return dock;

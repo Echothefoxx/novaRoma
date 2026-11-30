@@ -100,6 +100,12 @@ function clockString(hour: number): string {
   ).padStart(2, '0')}`;
 }
 
+function headwayText(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '—';
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  return `${(seconds / 60).toFixed(1).replace('.', ',')} min`;
+}
+
 /** Daily demand curve: overnight lull, morning ramp, midday plateau, evening peak. */
 function activityAt(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -518,7 +524,11 @@ async function load(): Promise<void> {
       ].join('');
       hud.textContent = [
         `${traffic.active}/${traffic.fleetSize} veículos da frota · ${peds.active} pedestres`,
-        `transporte público a ${Math.round(transitFactor * 100)}% da frequência`,
+        `TVA: barco a cada ${headwayText(waterbusService.headway(transitFactor))} por estação`,
+        `balsas a cada ${headwayText(ferries.headway(transitFactor))} · ônibus a cada ${headwayText(
+          terminals.headwayFor(transitFactor),
+        )}`,
+        `serviço público a ${Math.round(transitFactor * 100)}% da frequência`,
         `frota de drones ${drones.drones.length} · balsas ${ferries.ferries.length}`,
         `${signals.adaptiveCount()} semáforos com prioridade a pedestres · ${signals.greenCount()} verdes`,
         layers.heat
