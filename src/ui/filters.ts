@@ -37,7 +37,7 @@ export function mountFilters(host: HTMLElement, layers: Layers, onChange: () => 
         `<span class="dot" style="background:${row.css}"></span> ${row.label}</label>`,
     ).join('')}</div>`,
     '<div style="color:#8fa6b8;font-size:11px;margin:-2px 0 9px;line-height:1.6">' +
-      'LEGENDA: \n Verde/amarelo/vermelho - Semáforo adaptativo \n Ciano = Pedestres \n brilho no chão - Heatmap \n ps: freebuff n é bom de descrições @~@</div>',
+      'LEGENDA: \n Verde/amarelo/vermelho - Semáforo adaptativo \n Ciano = Pedestres \n brilho no chão - Heatmap \n ps: freebuff n é bom de descrições @~@ \n preguiça pra deixar comments q ngm vai ler, ent: Era pra eu ter chamado o proj. de cidade woke</div>',
     '<div style="display:flex;gap:6px">',
     '<button class="btn" data-mode="additions" style="flex:1">Só adições</button>',
     '<button class="btn" data-mode="all" style="flex:1">Tudo</button>',
